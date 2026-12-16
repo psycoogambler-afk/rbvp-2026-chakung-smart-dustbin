@@ -529,6 +529,7 @@
     let lastSpokenKey = "";
     let lastSpokenTime = 0;
     let lastApiPushTime = 0;
+    let lastPushedCommand = 'EMPTY';
     let logs = [];
 
     let lastState = { status: 'waiting', item: '', prob: 0, detections: [] };
@@ -688,8 +689,8 @@
       'toy', 'bucket', 'jug', 'perfume', 'lotion', 'soap', 'canister'
     ];
 
-    function classifyObjectLabel(labelLower) {
-      if (EWASTE_KEYWORDS.some(k => labelLower.includes(k))) return 'EWASTE';
+    function classifyObjectLabel(labelLower, twoWayOnly = false) {
+      if (EWASTE_KEYWORDS.some(k => labelLower.includes(k))) return twoWayOnly ? 'NONBIO' : 'EWASTE';
       if (BIO_KEYWORDS.some(k => labelLower.includes(k))) return 'BIO';
       if (NONBIO_KEYWORDS.some(k => labelLower.includes(k))) return 'NONBIO';
       return null;
@@ -1050,7 +1051,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    function drawBoundingBoxes(mediaEl, predictions, customLabel = null, customConf = null) {
+    function drawBoundingBoxes(mediaEl, predictions, customLabel = null, customConf = null, twoWayOnly = false) {
       const canvas = document.getElementById('bboxCanvas');
       const ctx = canvas.getContext('2d');
 
@@ -1089,7 +1090,7 @@
         if (IGNORED_CLASSES.includes(labelLower)) return;
 
         const [x, y, w, h] = pred.bbox;
-        const category = classifyObjectLabel(labelLower);
+        const category = classifyObjectLabel(labelLower, twoWayOnly);
         const scorePct = (pred.score * 100).toFixed(0);
 
         let boxColor = '#38bdf8';
@@ -1242,6 +1243,7 @@
       if (!mobileNetModel) return;
 
       const t = I18N[currentLang];
+      const isEspTwoWay = (sourceLabel === 'ESP32-CAM');
       let status = 'empty';
       let command = 'EMPTY';
       let detectedName = '';
@@ -1269,15 +1271,16 @@
           .map(([k, v]) => ({ name: `Live Sample: ${k}`, pct: (v * 100).toFixed(1) }));
 
         if (conf >= 0.65 && topLabel !== 'EMPTY') {
-          customMatchedLabel = topLabel;
-          detectedName = `${topLabel} SAMPLE`;
-          status = topLabel;
-          command = `${topLabel}:${detectedName}`;
-          triggerBinFlap(topLabel, detectedName, probPct, sourceLabel);
+          const effectiveLabel = (isEspTwoWay && topLabel === 'EWASTE') ? 'NONBIO' : topLabel;
+          customMatchedLabel = effectiveLabel;
+          detectedName = `${effectiveLabel} SAMPLE`;
+          status = effectiveLabel;
+          command = `${effectiveLabel}:${detectedName}`;
+          triggerBinFlap(effectiveLabel, detectedName, probPct, sourceLabel);
 
-          if (topLabel === 'EWASTE') unlockAndSpeak(t.speakEwaste("Metal or Electronic Item"), `knn-ewaste`);
-          else if (topLabel === 'BIO') unlockAndSpeak(t.speakBio("Wet Organic Item"), `knn-bio`);
-          else if (topLabel === 'NONBIO') unlockAndSpeak(t.speakNonBio("Plastic Item"), `knn-nonbio`);
+          if (effectiveLabel === 'EWASTE') unlockAndSpeak(t.speakEwaste("Metal or Electronic Item"), `knn-ewaste`);
+          else if (effectiveLabel === 'BIO') unlockAndSpeak(t.speakBio("Wet Organic Item"), `knn-bio`);
+          else if (effectiveLabel === 'NONBIO') unlockAndSpeak(t.speakNonBio("Plastic Item"), `knn-nonbio`);
         } else {
           status = 'empty';
         }
@@ -1285,7 +1288,7 @@
 
       if (!customMatchedLabel && classifier.getNumClasses() === 0) {
         for (const det of objectDetections) {
-          const cat = classifyObjectLabel(det.class.toLowerCase());
+          const cat = classifyObjectLabel(det.class.toLowerCase(), isEspTwoWay);
           if (cat) {
             status = cat;
             detectedName = det.class.toUpperCase();
@@ -1309,7 +1312,7 @@
 
             for (const pred of mnPreds) {
               if (pred.probability < 0.15) continue;
-              const cat = classifyObjectLabel(pred.className.toLowerCase());
+              const cat = classifyObjectLabel(pred.className.toLowerCase(), isEspTwoWay);
               if (cat) {
                 status = cat;
                 detectedName = pred.className.split(',')[0].toUpperCase();
@@ -1329,13 +1332,14 @@
         }
       }
 
-      drawBoundingBoxes(mediaEl, objectDetections, customMatchedLabel, probPct);
+      drawBoundingBoxes(mediaEl, objectDetections, customMatchedLabel, probPct, isEspTwoWay);
       lastState = { status, item: detectedName, prob: probPct, detections: displayList };
       renderUI();
 
       const now = Date.now();
       if (command !== 'EMPTY' && (now - lastApiPushTime) > 1000) {
         lastApiPushTime = now;
+        lastPushedCommand = command;
         fetch('/api/result', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -1346,6 +1350,14 @@
             confidence: probPct,
             source: sourceLabel
           })
+        }).catch(() => {});
+      } else if (command === 'EMPTY' && lastPushedCommand !== 'EMPTY' && (now - lastApiPushTime) > 2500) {
+        lastApiPushTime = now;
+        lastPushedCommand = 'EMPTY';
+        fetch('/api/result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ classification: 'EMPTY' })
         }).catch(() => {});
       }
     }

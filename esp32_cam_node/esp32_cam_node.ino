@@ -6,22 +6,34 @@
 #include "soc/rtc_cntl_reg.h"
 
 // ============================================================================
-// RBVP 2026 — ESP32-CAM Node (AI-Thinker) paired with Arduino Uno
+// RBVP 2026 — ESP32-CAM 2-Way Smart Dustbin (BIO vs NON-BIO with Direct Servos)
 //
-// WIRING (ESP32-CAM <-> Arduino Uno):
-//   ESP32-CAM U0T (GPIO 1)  ---> Arduino Uno Pin 2 (CAM_RX_PIN)
-//   ESP32-CAM U0R (GPIO 3)  <--- 1k+2k Voltage Divider <--- Arduino Uno Pin 3 (CAM_TX_PIN)
-//   ESP32-CAM GND           <--> Arduino Uno GND
-//   ESP32-CAM 5V            <--- External 5V 3A Supply (do NOT power from Uno 5V pin)
+// SERVO WIRING (on AI-Thinker ESP32-CAM):
+//   Bio / Wet Servo Signal     -> GPIO 13
+//   Non-Bio / Dry Servo Signal -> GPIO 14
+//   Servo +5V (Red)            -> External 5V 3A Power Supply (NOT 3.3V!)
+//   Servo GND (Brown/Black)    -> Common GND with ESP32-CAM & 5V Supply
 //
-// NOTE: Disconnect U0T/U0R from Arduino Uno while flashing this sketch to ESP32-CAM!
+// NOTE: Uses LEDC channels 2 & 3 (50Hz) so Camera LEDC channel 0 is untouched.
+//       Disconnect external RX/TX wires on U0R/U0T while flashing.
 // ============================================================================
 
 const char* ssid = "LearningLinksFoundation";
 const char* password = "012345678";
 const char* serverUrl = "https://rbvp-2026-chakung-hill-smart-dustbin.onrender.com/api/classify";
 
-// AI-Thinker ESP32-CAM Pinout
+// --- Direct Servo Pins (2-Type Segregation: BIO & NONBIO) ---
+#define SERVO_BIO_PIN        13
+#define SERVO_NONBIO_PIN     14
+#define SERVO_BIO_CH         2
+#define SERVO_NONBIO_CH      3
+#define SERVO_FREQ_HZ        50
+#define SERVO_RES_BITS       14
+#define SERVO_CLOSED_ANGLE   0
+#define SERVO_OPEN_ANGLE     90
+#define FLAP_OPEN_MS         2200
+
+// AI-Thinker ESP32-CAM Camera Pinout
 #define PWDN_GPIO_NUM     32
 #define RESET_GPIO_NUM    -1
 #define XCLK_GPIO_NUM      0
@@ -45,6 +57,37 @@ bool binIsFull = false;
 unsigned long lastCapture = 0;
 unsigned long lastWifiAttempt = 0;
 
+void writeServoAngle(uint8_t pin, int angle) {
+  int clamped = constrain(angle, 0, 180);
+  uint32_t pulseUs = map(clamped, 0, 180, 500, 2400);
+  uint32_t maxDuty = (1UL << SERVO_RES_BITS);
+  uint32_t duty = (pulseUs * maxDuty) / 20000UL;
+  ledcWrite(pin, duty);
+}
+
+void releaseServo(uint8_t pin) {
+  ledcWrite(pin, 0);
+}
+
+void initServos() {
+  ledcAttachChannel(SERVO_BIO_PIN, SERVO_FREQ_HZ, SERVO_RES_BITS, SERVO_BIO_CH);
+  ledcAttachChannel(SERVO_NONBIO_PIN, SERVO_FREQ_HZ, SERVO_RES_BITS, SERVO_NONBIO_CH);
+  writeServoAngle(SERVO_BIO_PIN, SERVO_CLOSED_ANGLE);
+  writeServoAngle(SERVO_NONBIO_PIN, SERVO_CLOSED_ANGLE);
+  delay(400);
+  releaseServo(SERVO_BIO_PIN);
+  releaseServo(SERVO_NONBIO_PIN);
+}
+
+void openBinFlap(uint8_t servoPin, const char* label) {
+  Serial.println(label);
+  writeServoAngle(servoPin, SERVO_OPEN_ANGLE);
+  delay(FLAP_OPEN_MS);
+  writeServoAngle(servoPin, SERVO_CLOSED_ANGLE);
+  delay(400);
+  releaseServo(servoPin);
+}
+
 void connectWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
 
@@ -59,10 +102,8 @@ void connectWiFi() {
 }
 
 void setup() {
-  // Disable brownout reset for stable operation on 5V supplies
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
 
-  // 9600 baud matches Arduino Uno SoftwareSerial (pins 2 & 3)
   Serial.begin(9600);
   pinMode(FLASH_LED_PIN, OUTPUT);
   digitalWrite(FLASH_LED_PIN, LOW);
@@ -102,6 +143,9 @@ void setup() {
   }
   cameraReady = true;
 
+  // Initialize servos after camera so LEDC channels stay cleanly separated
+  initServos();
+
   connectWiFi();
   if (WiFi.status() == WL_CONNECTED) {
     Serial.println("CAM:READY");
@@ -111,7 +155,6 @@ void setup() {
 }
 
 void loop() {
-  // Listen for bin fill status from Arduino Uno
   if (Serial.available()) {
     String status = Serial.readStringUntil('\n');
     status.trim();
@@ -121,7 +164,6 @@ void loop() {
 
   if (!cameraReady || binIsFull) return;
 
-  // Retry Wi-Fi every 10 seconds if hotspot dropped
   if (WiFi.status() != WL_CONNECTED) {
     if (millis() - lastWifiAttempt >= 10000) {
       lastWifiAttempt = millis();
@@ -143,21 +185,38 @@ void loop() {
     HTTPClient http;
     http.setTimeout(15000);
 
+    bool sorted = false;
     if (http.begin(client, serverUrl)) {
       http.addHeader("Content-Type", "image/jpeg");
       int httpResponseCode = http.POST(fb->buf, fb->len);
       if (httpResponseCode == 200) {
         String response = http.getString();
         response.trim();
-        if (response.startsWith("BIO:") || response.startsWith("NONBIO:") || response.startsWith("EWASTE:")) {
-          // Send classification command to Arduino Uno over UART
-          Serial.println(response);
-          delay(2500);
+
+        // Strictly 2-type segregation on ESP32-CAM: BIO vs NONBIO
+        if (response.startsWith("BIO:")) {
+          esp_camera_fb_return(fb);
+          http.end();
+          openBinFlap(SERVO_BIO_PIN, response.c_str());
+          sorted = true;
+        } else if (response.startsWith("NONBIO:") || response.startsWith("EWASTE:")) {
+          String normalized = response;
+          if (normalized.startsWith("EWASTE:")) {
+            normalized = "NONBIO:" + normalized.substring(7);
+          }
+          esp_camera_fb_return(fb);
+          http.end();
+          openBinFlap(SERVO_NONBIO_PIN, normalized.c_str());
+          sorted = true;
         }
       }
-      http.end();
+      if (!sorted) {
+        http.end();
+      }
     }
 
-    esp_camera_fb_return(fb);
+    if (!sorted) {
+      esp_camera_fb_return(fb);
+    }
   }
 }
