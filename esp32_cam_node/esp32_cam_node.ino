@@ -438,12 +438,9 @@ void connectSmartBinWiFi() {
   WiFi.setAutoReconnect(true);
   WiFi.persistent(false);
 
-  bool ok = tryConnectWifi(primarySSID, primaryPassword, 12000);
+  bool ok = tryConnectWifi(primarySSID, primaryPassword, 15000);
   if (ok) {
     activeWifiPassword = primaryPassword;
-  } else if (strlen(altPrimaryPassword) > 0) {
-    ok = tryConnectWifi(primarySSID, altPrimaryPassword, 12000);
-    if (ok) activeWifiPassword = altPrimaryPassword;
   }
 
   if (ok) {
