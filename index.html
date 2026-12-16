@@ -1190,12 +1190,21 @@
 
     function normalizeEspBaseUrl(raw) {
       let val = (raw || '').trim().replace(/\/+$/, '');
-      if (!val) return '';
+      if (!val || /\s/.test(val)) return '';
       val = val.replace(/\/(capture|sort)$/i, '');
       if (!/^https?:\/\//i.test(val)) {
         val = `http://${val}`;
       }
-      return val;
+      try {
+        const u = new URL(val);
+        const host = u.hostname;
+        const isIpv4 = /^(\d{1,3}\.){3}\d{1,3}$/.test(host);
+        const isHost = /^[a-z0-9.-]+$/i.test(host) && host.includes('.');
+        if (!isIpv4 && !isHost) return '';
+        return `${u.protocol}//${u.host}`;
+      } catch (e) {
+        return '';
+      }
     }
 
     async function connectEspDirectIp() {
@@ -1203,12 +1212,21 @@
       const statusEl = document.getElementById('espIpStatus');
       const base = normalizeEspBaseUrl(inputEl.value);
       if (!base) {
+        espUseDirectIp = false;
         statusEl.style.color = '#fbbf24';
-        statusEl.innerText = 'Enter your ESP32-CAM IP address (e.g. 192.168.1.50).';
+        statusEl.innerText = 'Enter a valid IP (e.g. 192.168.1.50), or click "Auto (Render)".';
         return;
       }
       espDirectIp = base;
       localStorage.setItem('espDirectIp', base);
+
+      if (window.location.protocol === 'https:' && base.startsWith('http://')) {
+        espUseDirectIp = false;
+        statusEl.style.color = '#38bdf8';
+        statusEl.innerText = `Staying on Auto (Render) — browsers block HTTP IP (${base}) inside HTTPS. For Direct IP, use http://localhost:3000.`;
+        return;
+      }
+
       espUseDirectIp = true;
       statusEl.style.color = '#38bdf8';
       statusEl.innerText = `Connecting directly to ${base}/capture ...`;
@@ -1302,8 +1320,13 @@
     }
 
     async function init() {
-      if (espDirectIp) {
-        document.getElementById('espIpInput').value = espDirectIp;
+      const validSaved = normalizeEspBaseUrl(espDirectIp);
+      if (validSaved && !validSaved.includes('216.24.27.16')) {
+        espDirectIp = validSaved;
+        document.getElementById('espIpInput').value = validSaved;
+      } else {
+        espDirectIp = '';
+        localStorage.removeItem('espDirectIp');
       }
       await pollEspCam();
       if (currentMode !== 'esp') {
