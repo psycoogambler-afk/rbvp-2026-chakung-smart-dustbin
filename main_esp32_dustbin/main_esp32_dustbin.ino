@@ -5,7 +5,7 @@
 
 // ============================================================================
 // RBVP 2026 — GSSS Chakung Smart Dustbin (Main ESP32 Dev Module Controller)
-// Connects to ESP32-CAM over Serial2 (9600 baud):
+// Connects to ESP32-CAM over Serial2 (115200 baud):
 //   ESP32 Dev Module GPIO 16 (RX2) <--- ESP32-CAM U0T (GPIO 1)
 //   ESP32 Dev Module GPIO 15 (TX2) ---> ESP32-CAM U0R (GPIO 3)
 //   Common GND required. Use external 5V 3A supply for servos + boards.
@@ -31,7 +31,7 @@
 #define OLED_ADDRESS     0x3C
 
 // --- Tuning Constants ---
-#define CAM_BAUD            9600
+#define CAM_BAUD            115200
 #define SERVO_CLOSED_ANGLE  0
 #define SERVO_OPEN_ANGLE    90
 #define FLAP_OPEN_MS        2200

@@ -408,12 +408,13 @@ bool initializeSmartBinCamera() {
 }
 
 // ================================================================
-// 9. WIFI (Tries 012345678 then PW012345678, else Fallback AP)
+// 9. WIFI (LearningLinksFoundation / 012345678, else Fallback AP)
 // ================================================================
 void startFallbackAP() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.softAP(apSSID, apPassword);
   apActive = true;
+  Serial.println("CAM:AP 192.168.4.1");
   Serial.printf("[WIFI] AP '%s' started. Join it and open http://%s\n",
                 apSSID, WiFi.softAPIP().toString().c_str());
 }
@@ -445,6 +446,7 @@ void connectSmartBinWiFi() {
 
   if (ok) {
     String ip = WiFi.localIP().toString();
+    Serial.printf("CAM:READY IP=%s\n", ip.c_str());
     Serial.printf("[WIFI] Connected. IP: %s  RSSI: %d dBm\n", ip.c_str(), WiFi.RSSI());
     Serial.printf("[READY] Capture: http://%s/capture\n", ip.c_str());
     Serial.printf("[READY] Stream : http://%s:81/stream\n", ip.c_str());
@@ -535,6 +537,7 @@ void setup() {
 
   cameraReady = initializeSmartBinCamera();
   if (!cameraReady) {
+    Serial.println("CAM:INIT_FAIL");
     Serial.println("[WARN] Camera failed - network still starting so you can debug via /status");
   }
 
