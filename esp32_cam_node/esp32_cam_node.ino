@@ -170,23 +170,31 @@ void connectWiFi() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
   WiFi.begin(ssid, password);
+  Serial.print(F("Connecting WiFi: "));
+  Serial.println(ssid);
 
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && (millis() - start < 15000)) {
     delay(500);
+    Serial.print('.');
   }
+  Serial.println();
 
   if (WiFi.status() == WL_CONNECTED) {
     startLocalWebServer();
-    Serial.print("CAM:READY IP=");
+    Serial.print(F("CAM:READY IP="));
     Serial.println(WiFi.localIP().toString());
+  } else {
+    Serial.println(F("CAM:WIFI_FAIL (check 2.4GHz hotspot LLF / 012345678)"));
   }
 }
 
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
 
-  Serial.begin(9600);
+  Serial.begin(115200);
+  Serial.println();
+  Serial.println(F("RBVP 2026 ESP32-CAM Only Mode Starting..."));
   pinMode(FLASH_LED_PIN, OUTPUT);
   digitalWrite(FLASH_LED_PIN, LOW);
 
@@ -262,6 +270,7 @@ void loop() {
     client.setInsecure();
     HTTPClient http;
     http.setTimeout(15000);
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
 
     bool sorted = false;
     if (http.begin(client, serverUrl)) {
@@ -271,6 +280,8 @@ void loop() {
       if (httpResponseCode == 200) {
         String response = http.getString();
         response.trim();
+        Serial.print(F("[RENDER] 200 -> "));
+        Serial.println(response);
 
         // Strictly 2-type segregation on ESP32-CAM: BIO vs NONBIO
         if (response.startsWith("BIO:")) {
@@ -288,10 +299,17 @@ void loop() {
           openBinFlap(SERVO_NONBIO_PIN, normalized.c_str());
           sorted = true;
         }
+      } else {
+        Serial.print(F("[RENDER] HTTP ERR: "));
+        Serial.print(httpResponseCode);
+        Serial.print(F(" "));
+        Serial.println(http.errorToString(httpResponseCode));
       }
       if (!sorted) {
         http.end();
       }
+    } else {
+      Serial.println(F("[RENDER] http.begin failed"));
     }
 
     if (!sorted) {
