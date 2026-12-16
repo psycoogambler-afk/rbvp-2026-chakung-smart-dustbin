@@ -5,7 +5,7 @@
 
 const char* ssid = "LearningLinksFoundation";
 const char* password = "012345678";
-const char* serverUrl = "https://your-smart-dustbin.onrender.com/api/classify";
+const char* serverUrl = "https://rbvp-2026-chakung-hill-smart-dustbin.onrender.com/api/classify";
 
 #define PWDN_GPIO_NUM     32
 #define RESET_GPIO_NUM    -1
