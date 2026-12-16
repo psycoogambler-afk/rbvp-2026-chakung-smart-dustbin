@@ -19,7 +19,7 @@
 //   Servo GND (Brown/Black)    -> Common GND with ESP32-CAM & 5V Supply
 // ============================================================================
 
-const char* ssid = "LearningLinksFoundation";
+const char* ssid = "LLF";
 const char* password = "012345678";
 const char* serverUrl = "https://rbvp-2026-chakung-hill-smart-dustbin.onrender.com/api/classify";
 
