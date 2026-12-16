@@ -1,0 +1,8 @@
+services:
+  - type: web
+    name: rbvp-2026-chakung-hill-smart-dustbin
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health

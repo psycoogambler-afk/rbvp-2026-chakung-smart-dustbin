@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RBVP 2026 | Offline-First Hill Smart Dustbin - GSSS Chakung, Soreng, Sikkim</title>
+  <!-- TensorFlow.js + MobileNet + KNN Classifier + COCO-SSD -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3"></script>
+  <style>
+    :root {
+      --bg-dark: #070d19;
+      --bg-panel: #10192c;
+      --bg-card: #16223b;
+      --border: #263659;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --bio-color: #10b981;
+      --plastic-color: #f59e0b;
+      --ewaste-color: #8b5cf6;
+      --accent-blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #132240 0%, var(--bg-dark) 75%);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .container { max-width: 1260px; margin: 0 auto; }
+
+    /* RBVP 2026 Exhibition Banner */
+    .rbvp-banner {
+      background: linear-gradient(135deg, #0f294a 0%, #173a5e 50%, #0d3b38 100%);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 18px;
+      padding: 16px 22px;
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+    .school-identity { text-align: left; }
+    .rbvp-tag {
+      display: inline-block;
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .school-identity h1 { font-size: 1.48rem; font-weight: 800; color: #ffffff; }
+    .school-sub { color: #cbd5e1; font-size: 0.9rem; margin-top: 3px; }
+    .theme-pill {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: #6ee7b7;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      text-align: right;
+      max-width: 360px;
+    }
+
+    /* 3-Column Hill Impact & Interactive Operating Architecture KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 850px) { .kpi-grid { grid-template-columns: 1fr; } }
+    .kpi-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      text-align: left;
+      transition: all 0.2s ease;
+    }
+    .kpi-card.clickable-arch {
+      cursor: pointer;
+      border: 2px solid #0284c7;
+      background: linear-gradient(145deg, #10192c, #0c2642);
+    }
+    .kpi-card.clickable-arch:hover {
+      border-color: #38bdf8;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.25);
+    }
+    .kpi-card.clickable-arch.offline-sim {
+      border-color: #f59e0b;
+      background: linear-gradient(145deg, #10192c, #332208);
+    }
+    .arch-badge {
+      float: right;
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      font-weight: 700;
+    }
+    .kpi-label { font-size: 0.74rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; }
+    .kpi-val { font-size: 1.25rem; font-weight: 800; margin-top: 4px; color: #f8fafc; }
+    .kpi-sub { font-size: 0.76rem; color: #38bdf8; margin-top: 3px; }
+
+    /* Mode Switcher & Controls Bar */
+    .mode-switcher-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 12px 16px;
+      border-radius: 14px;
+      margin-bottom: 14px;
+    }
+    .mode-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+    .mode-btn {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 2px solid #263659;
+      background: #09111f;
+      color: #94a3b8;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mode-btn.active-esp {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .mode-btn.active-laptop {
+      background: linear-gradient(135deg, #059669, #10b981);
+      border-color: #34d399;
+      color: #ffffff;
+    }
+    .mode-btn.active-auto {
+      background: linear-gradient(135deg, #7c3aed, #9333ea);
+      border-color: #c084fc;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(168, 85, 247, 0.4);
+    }
+    .conn-pill { font-size: 0.74rem; padding: 2px 7px; border-radius: 6px; background: rgba(0,0,0,0.28); }
+
+    .right-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .pill-group {
+      display: flex;
+      background: #09111f;
+      padding: 4px;
+      border-radius: 10px;
+      gap: 4px;
+      border: 1px solid var(--border);
+    }
+    .pill-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: #2563eb; color: #ffffff; }
+    .pill-btn.voice-on { background: #059669; color: #ffffff; }
+
+    /* Status Strip */
+    .status-strip {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: rgba(16, 25, 44, 0.7);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      font-size: 0.85rem;
+    }
+    .status-indicator { display: flex; align-items: center; gap: 8px; color: #7dd3fc; font-weight: 600; }
+    .pulse-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #22c55e; box-shadow: 0 0 10px #22c55e;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Main Grid */
+    .main-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } .theme-pill { text-align: left; max-width: 100%; } }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+    }
+    .panel-title {
+      font-size: 0.9rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.6px; color: #93c5fd; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+
+    .camera-frame {
+      position: relative; width: 100%; border-radius: 14px; overflow: hidden;
+      background: #030712; border: 2px solid #263659; aspect-ratio: 4 / 3;
+      display: flex; align-items: center; justify-content: center;
+    }
+    video, img.esp-stream { width: 100%; height: 100%; object-fit: cover; display: block; }
+    canvas#bboxCanvas, canvas#autoDemoCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 5; }
+    canvas#bboxCanvas { pointer-events: none; z-index: 6; }
+    .hidden { display: none !important; }
+    .esp-placeholder { padding: 24px; text-align: center; color: #94a3b8; font-size: 0.9rem; line-height: 1.5; }
+    .live-badge-overlay {
+      position: absolute; top: 12px; left: 12px; z-index: 10;
+      background: rgba(15, 23, 42, 0.85); padding: 5px 11px; border-radius: 8px;
+      font-size: 0.78rem; font-weight: 700; color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .upload-overlay-btn {
+      position: absolute; bottom: 12px; right: 12px; z-index: 10;
+      background: rgba(15, 23, 42, 0.88); color: #f8fafc;
+      border: 1px solid #475569; padding: 6px 11px; border-radius: 8px;
+      font-size: 0.76rem; font-weight: 700; cursor: pointer;
+    }
+    .upload-overlay-btn:hover { border-color: #38bdf8; color: #38bdf8; }
+
+    /* 1-Click Live Sample Trainer */
+    .train-panel { margin-top: 12px; background: #09111f; border: 1px solid #334155; border-radius: 12px; padding: 12px; }
+    .train-header { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 700; color: #7dd3fc; margin-bottom: 8px; }
+    .train-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    @media (max-width: 600px) { .train-grid { grid-template-columns: repeat(2, 1fr); } }
+    .train-btn { border: 1px solid rgba(255,255,255,0.15); border-radius: 8px; padding: 7px 6px; font-size: 0.76rem; font-weight: 700; cursor: pointer; color: #fff; }
+    .train-count { display: block; font-size: 0.7rem; opacity: 0.88; margin-top: 2px; }
+
+    .result-banner { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); text-align: center; }
+    .category-pill { display: inline-block; padding: 8px 20px; border-radius: 999px; font-weight: 800; font-size: 1rem; }
+    .cat-bio { background: var(--bio-color); color: #ffffff; }
+    .cat-nonbio { background: var(--plastic-color); color: #0f172a; }
+    .cat-ewaste { background: var(--ewaste-color); color: #ffffff; }
+    .cat-idle { background: #334155; color: #cbd5e1; }
+
+    .accuracy-card { margin-top: 12px; background: #09111f; border-radius: 12px; padding: 12px 14px; border: 1px solid var(--border); }
+    .acc-row { display: flex; justify-content: space-between; font-size: 0.86rem; font-weight: 700; margin-bottom: 6px; }
+    .bar-bg { width: 100%; height: 10px; background: #1e293b; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #10b981, #38bdf8, #8b5cf6); transition: width 0.25s ease; }
+    .top-matches { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--text-muted); }
+    .match-line { display: flex; justify-content: space-between; }
+
+    .bins-stack { display: flex; flex-direction: column; gap: 12px; }
+    .bin-card {
+      background: var(--bg-card); border: 2px solid var(--border); border-radius: 14px;
+      padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; transition: all 0.25s ease;
+    }
+    .bin-card.open-bio { border-color: var(--bio-color); background: rgba(16, 185, 129, 0.16); transform: translateX(4px); }
+    .bin-card.open-nonbio { border-color: var(--plastic-color); background: rgba(245, 158, 11, 0.16); transform: translateX(4px); }
+    .bin-card.open-ewaste { border-color: var(--ewaste-color); background: rgba(139, 92, 246, 0.18); transform: translateX(4px); }
+    .bin-info { text-align: left; }
+    .bin-name { font-size: 1rem; font-weight: 800; }
+    .bin-examples { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+    .bin-flap { display: inline-block; margin-top: 6px; font-size: 0.75rem; font-weight: 700; padding: 3px 9px; border-radius: 6px; background: #09111f; color: #94a3b8; }
+    .bin-counter { font-size: 1.8rem; font-weight: 900; min-width: 52px; text-align: center; background: #09111f; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border); }
+
+    .sample-box { margin-top: 14px; background: #09111f; border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .sample-label { font-size: 0.78rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; margin-bottom: 8px; text-align: left; }
+    .sample-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .demo-btn { border: none; padding: 9px 8px; border-radius: 8px; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+
+    .log-box { margin-top: 14px; background: #09111f; border: 1px solid var(--border); border-radius: 12px; padding: 12px; max-height: 155px; overflow-y: auto; text-align: left; }
+    .log-entry { display: flex; justify-content: space-between; font-size: 0.8rem; padding: 5px 0; border-bottom: 1px solid #1e293b; color: #cbd5e1; }
+    .log-entry:last-child { border-bottom: none; }
+
+    .footer-note { margin-top: 16px; text-align: center; font-size: 0.8rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- RBVP 2026 Banner -->
+    <div class="rbvp-banner">
+      <div class="school-identity">
+        <span class="rbvp-tag">RBVP 2026 • GSSS Chakung, Soreng District, Sikkim</span>
+        <h1 id="uiTitle">Offline-First Hill Smart Dustbin &amp; Plastic Segregator</h1>
+        <div class="school-sub" id="uiSchool">
+          Presenters: <strong>Shreya &amp; Mimgeena</strong> • Built from Recycled Materials for Hill Schools &amp; Villages
+        </div>
+      </div>
+      <div class="theme-pill" id="uiTheme">
+        <strong>Built for Sikkim Hills:</strong> Offline Sensor + AI Sorting • Collector Alert Only When Full • Plastic Diversion Tracker
+      </div>
+    </div>
+
+    <!-- 3-Card Hill Impact & Interactive Operating Architecture KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Plastic Diverted From Slopes</div>
+        <div class="kpi-val" id="kpiPlasticCount" style="color:#fbbf24;">0 Items</div>
+        <div class="kpi-sub">Kept out of Chakung/Soreng streams</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-label">Bin Fill Status &amp; Collector Alert</div>
+        <div class="kpi-val" id="kpiBinAlert" style="color:#34d399;">READY (Not Full)</div>
+        <div class="kpi-sub" id="kpiTruckNote">No fuel wasted on half-empty trips</div>
+      </div>
+
+      <!-- Working Interactive Button Card for Operating Architecture -->
+      <div id="archToggleCard" class="kpi-card clickable-arch" onclick="toggleOperatingArchitecture()" title="Click to test Offline vs Hotspot Alert Sync mode">
+        <span class="arch-badge" id="archBadge">Click to Test</span>
+        <div class="kpi-label">Operating Architecture</div>
+        <div class="kpi-val" id="archStateTitle" style="color:#38bdf8;">Offline-First (Active)</div>
+        <div class="kpi-sub" id="archStateSub">Sorts without internet; hotspot only for alerts</div>
+      </div>
+    </div>
+
+    <!-- Mode Switcher Bar: Live ESP32-CAM | Live Demo (Laptop Cam) | 1-Click Auto Jury Demo -->
+    <div class="mode-switcher-bar">
+      <div class="mode-buttons">
+        <button id="btnModeEsp" class="mode-btn" onclick="switchMode('esp')">
+          <span>📡 Live ESP32-CAM</span>
+          <span id="espConnBadge" class="conn-pill">Standby</span>
+        </button>
+        <button id="btnModeLaptop" class="mode-btn active-laptop" onclick="switchMode('laptop')">
+          <span>💻 Laptop Cam</span>
+          <span id="laptopConnBadge" class="conn-pill">Active</span>
+        </button>
+        <button id="btnModeAutoDemo" class="mode-btn" onclick="switchMode('autodemo')">
+          <span>🎬 Auto Jury Demo</span>
+          <span class="conn-pill">Zero-Fail</span>
+        </button>
+      </div>
+
+      <div class="right-controls">
+        <button id="btnSimFull" class="pill-btn" style="border:1px solid #ef4444; color:#fca5a5;" onclick="toggleSimulateFull()">🚨 Test Full Alert</button>
+        <button id="btnVoice" class="pill-btn voice-on" onclick="toggleVoice()">🔊 Voice: ON</button>
+
+        <div class="pill-group">
+          <button id="langEn" class="pill-btn active" onclick="setLang('en')">English</button>
+          <button id="langHi" class="pill-btn" onclick="setLang('hi')">हिंदी</button>
+          <button id="langNe" class="pill-btn" onclick="setLang('ne')">नेपाली</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Status Strip -->
+    <div class="status-strip">
+      <div class="status-indicator">
+        <span class="pulse-dot"></span>
+        <span id="modelStatus">Initializing Camera &amp; AI Vision Models...</span>
+      </div>
+      <div id="aiEngineMode" style="color:#a78bfa; font-weight:700; font-size:0.82rem;">
+        Hybrid Engine: Ready
+      </div>
+    </div>
+
+    <!-- Main Split View -->
+    <div class="main-grid">
+      <!-- Left: Camera Vision Feed + Auto-Demo Canvas + Sample Upload -->
+      <div class="panel">
+        <div class="panel-title">
+          <span id="uiCamHeader">Live Demo — Real-Time Object Detector</span>
+          <span style="font-size:0.75rem; color:#64748b;">Sensors + AI Vision</span>
+        </div>
+
+        <div class="camera-frame">
+          <video id="laptopVideo" autoplay playsinline muted></video>
+          <img id="espFeed" class="esp-stream hidden" alt="ESP32-CAM Live Frame" />
+          <img id="uploadedTestImg" class="esp-stream hidden" alt="Uploaded Waste Sample" />
+          <canvas id="autoDemoCanvas" class="hidden"></canvas>
+
+          <div id="espPlaceholder" class="esp-placeholder hidden">
+            <strong>📡 Waiting for ESP32-CAM Connection...</strong><br/>
+            Power on your AI-Thinker ESP32-CAM connected to phone hotspot/Wi-Fi.<br/>
+            Note: The physical bin continues sorting offline even when disconnected!
+          </div>
+
+          <canvas id="bboxCanvas"></canvas>
+          <div class="live-badge-overlay" id="uiLiveTag">● LIVE OBJECT DETECTION</div>
+
+          <input type="file" id="imgUploadInput" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+          <button class="upload-overlay-btn" onclick="document.getElementById('imgUploadInput').click()">📷 Test Photo</button>
+        </div>
+
+        <!-- 1-Click Live Sample Trainer -->
+        <div class="train-panel">
+          <div class="train-header">
+            <span>⚡ Teach Camera Your Actual Samples (Click 3-5x per item)</span>
+            <button onclick="resetCustomSamples()" style="background:transparent; border:1px solid #475569; color:#94a3b8; padding:2px 8px; border-radius:6px; font-size:0.72rem; cursor:pointer;">Reset</button>
+          </div>
+          <div class="train-grid">
+            <button class="train-btn" style="background:#334155;" onclick="captureSample('EMPTY')">
+              1. Empty Tray
+              <span class="train-count" id="cntEMPTY">0 samples</span>
+            </button>
+            <button class="train-btn" style="background:#059669;" onclick="captureSample('BIO')">
+              2. + Wet / Bio
+              <span class="train-count" id="cntBIO">0 samples</span>
+            </button>
+            <button class="train-btn" style="background:#d97706;" onclick="captureSample('NONBIO')">
+              3. + Plastic
+              <span class="train-count" id="cntNONBIO">0 samples</span>
+            </button>
+            <button class="train-btn" style="background:#7c3aed;" onclick="captureSample('EWASTE')">
+              4. + Metal/E-Waste
+              <span class="train-count" id="cntEWASTE">0 samples</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="result-banner">
+          <span id="resultBadge" class="category-pill cat-idle">SHOW WASTE SAMPLE TO CAMERA</span>
+        </div>
+
+        <div class="accuracy-card">
+          <div class="acc-row">
+            <span id="uiAccLabel">Detection Confidence</span>
+            <span id="accuracyPercent">0.0%</span>
+          </div>
+          <div class="bar-bg">
+            <div id="accuracyFill" class="bar-fill"></div>
+          </div>
+          <div id="top3List" class="top-matches"></div>
+        </div>
+      </div>
+
+      <!-- Right: 3-Way Automated Segregation Compartments -->
+      <div class="panel">
+        <div class="panel-title">
+          <span id="uiBinsHeader">Automated Source Segregation</span>
+          <span style="font-size:0.75rem; color:#64748b;">Offline-Capable Flaps</span>
+        </div>
+
+        <div class="bins-stack">
+          <!-- Bin 1: Wet / Biodegradable -->
+          <div id="bioBinCard" class="bin-card">
+            <div class="bin-info">
+              <div id="bioBinTitle" class="bin-name" style="color:#34d399;">1. WET / BIODEGRADABLE BIN</div>
+              <div id="bioBinDesc" class="bin-examples">Food waste, fruit peels, leaves, wet paper (Compostable)</div>
+              <span id="bioBinStatus" class="bin-flap">FLAP CLOSED</span>
+            </div>
+            <div id="bioBinCount" class="bin-counter" style="color:#34d399;">0</div>
+          </div>
+
+          <!-- Bin 2: Dedicated Plastic Section -->
+          <div id="nonBioBinCard" class="bin-card">
+            <div class="bin-info">
+              <div id="nonBioBinTitle" class="bin-name" style="color:#fbbf24;">2. DEDICATED PLASTIC SECTION</div>
+              <div id="nonBioBinDesc" class="bin-examples">Plastic wrappers, bottles, polythene, packaging (Tracked)</div>
+              <span id="nonBioBinStatus" class="bin-flap">FLAP CLOSED</span>
+            </div>
+            <div id="nonBioBinCount" class="bin-counter" style="color:#fbbf24;">0</div>
+          </div>
+
+          <!-- Bin 3: Metal & Electronic Waste -->
+          <div id="ewasteBinCard" class="bin-card">
+            <div class="bin-info">
+              <div id="ewasteBinTitle" class="bin-name" style="color:#a78bfa;">3. METAL &amp; E-WASTE BIN</div>
+              <div id="ewasteBinDesc" class="bin-examples">Tin cans, foil, chargers, mobile phones, wires, batteries</div>
+              <span id="ewasteBinStatus" class="bin-flap">FLAP CLOSED</span>
+            </div>
+            <div id="ewasteBinCount" class="bin-counter" style="color:#a78bfa;">0</div>
+          </div>
+        </div>
+
+        <!-- Instant Simulation Buttons -->
+        <div class="sample-box">
+          <div id="uiQuickSample" class="sample-label">Instant Simulation Buttons (One-Click Demo)</div>
+          <div class="sample-btns">
+            <button id="btnTestBio" class="demo-btn" style="background:#10b981; color:#fff;" onclick="manualTrigger('BIO', 'BANANA PEEL / WET')">Wet / Bio</button>
+            <button id="btnTestNonBio" class="demo-btn" style="background:#f59e0b; color:#0f172a;" onclick="manualTrigger('NONBIO', 'PLASTIC BOTTLE')">Plastic</button>
+            <button id="btnTestEwaste" class="demo-btn" style="background:#8b5cf6; color:#fff;" onclick="manualTrigger('EWASTE', 'MOBILE / METAL')">Metal / E-Waste</button>
+          </div>
+        </div>
+
+        <!-- Live Segregation Audit Log -->
+        <div class="log-box" id="logBox">
+          <div style="font-size:0.78rem; color:#64748b; text-align:center;">Waiting for sample detection...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      gsss chakung, soreng district sikkim, VK✨
+    </div>
+  </div>
+
+  <script>
+    let mobileNetModel = null;
+    let cocoModel = null;
+    let classifier = null;
+
+    let sampleCounts = { EMPTY: 0, BIO: 0, NONBIO: 0, EWASTE: 0 };
+    let currentMode = 'laptop'; // 'laptop', 'esp', 'autodemo'
+    let currentLang = 'en';
+    let voiceEnabled = true;
+    let laptopStream = null;
+    let loopRunning = false;
+    let autoDemoTimer = null;
+    let autoDemoStep = 0;
+    let lastEspTimestamp = 0;
+    let simulatedFull = false;
+    let offlineTestMode = false;
+    let queuedAlerts = 0;
+
+    let bioCount = 0;
+    let plasticCount = 0;
+    let ewasteCount = 0;
+    let isSortingCooldown = false;
+    let lastSpokenKey = "";
+    let lastSpokenTime = 0;
+    let lastApiPushTime = 0;
+    let logs = [];
+
+    let lastState = { status: 'waiting', item: '', prob: 0, detections: [] };
+
+    const I18N = {
+      en: {
+        title: "Offline-First Hill Smart Dustbin & Plastic Segregator",
+        school: "Presenters: Shreya & Mimgeena • GSSS Chakung, Soreng District, Sikkim",
+        voiceOn: "🔊 Voice: ON",
+        voiceOff: "🔇 Voice: OFF",
+        loadingModel: "Loading AI Vision Models...",
+        modelReady: "AI Ready — Show waste sample OR click 'Auto Jury Demo' for continuous showcase!",
+        camNoDevice: "No webcam detected — Switched to Auto Jury Demo & Simulation Mode!",
+        camHeaderLaptop: "Live Demo — Laptop Camera Detector",
+        camHeaderEsp: "Live Hardware — ESP32-CAM Detector",
+        camHeaderAuto: "Automated RBVP 2026 Jury Showcase Loop",
+        liveTagLaptop: "● LIVE WEBCAM DETECTION",
+        liveTagEsp: "● LIVE ESP32-CAM STREAM",
+        liveTagAuto: "● AUTO JURY DEMO (CYCLING SAMPLES)",
+        binsHeader: "Automated Source Segregation",
+        waiting: "SHOW WASTE SAMPLE TO CAMERA",
+        empty: "SCANNER READY — NO WASTE",
+        bioLabel: "WET / BIODEGRADABLE",
+        nonBioLabel: "PLASTIC DIVERTED",
+        ewasteLabel: "METAL / E-WASTE",
+        accLabel: "Detection Confidence",
+        bioBinTitle: "1. WET / BIODEGRADABLE BIN",
+        bioBinDesc: "Food waste, fruit peels, leaves, wet paper (Compostable)",
+        nonBioBinTitle: "2. DEDICATED PLASTIC SECTION",
+        nonBioBinDesc: "Plastic wrappers, bottles, polythene, packaging (Tracked)",
+        ewasteBinTitle: "3. METAL & E-WASTE BIN",
+        ewasteBinDesc: "Tin cans, foil, chargers, mobile phones, wires, batteries",
+        flapClosed: "FLAP CLOSED",
+        flapOpen: "SEGREGATING -> FLAP OPEN!",
+        quickSample: "Instant Simulation Buttons (One-Click Demo)",
+        testBio: "Wet / Bio",
+        testNonBio: "Plastic",
+        testEwaste: "Metal / E-Waste",
+        voiceReady: "Hill smart dustbin ready for RBVP 2026 demonstration.",
+        speakBio: (item) => `Wet biodegradable waste detected: ${item}. Opening compost bin.`,
+        speakNonBio: (item) => `Plastic waste detected: ${item}. Diverting to plastic bin.`,
+        speakEwaste: (item) => `Metal or electronic waste detected: ${item}. Routing to recovery bin.`,
+        speakFull: "Alert. Dustbin is nearly full. Sending collection alert.",
+        speakOfflineMode: "Internet disconnected simulation. Local sensors and sorting continue working offline.",
+        speakHotspotSync: "Hotspot connected. Syncing queued collector alerts."
+      },
+      hi: {
+        title: "ऑफ़लाइन-फ़र्स्ट हिल स्मार्ट डस्टबिन और प्लास्टिक सेग्रीगेटर",
+        school: "प्रस्तुति: श्रेया और मिमगीना • जीएसएसएस चाकुंग, सोरेंग जिला, सिक्किम",
+        voiceOn: "🔊 आवाज़: चालू",
+        voiceOff: "🔇 आवाज़: बंद",
+        loadingModel: "एआई विज़न इंजन लोड हो रहा है...",
+        modelReady: "तैयार — कचरा दिखाएं या 'Auto Jury Demo' दबाएं!",
+        camNoDevice: "वेबकैम नहीं मिला — ऑटो जूरी डेमो मोड सक्रिय!",
+        camHeaderLaptop: "लाइव डेमो — लैपटॉप कैमरा डिटेक्टर",
+        camHeaderEsp: "लाइव हार्डवेयर — ESP32-कैमरा डिटेक्टर",
+        camHeaderAuto: "स्वचालित आरबीवीपी 2026 जूरी डेमो",
+        liveTagLaptop: "● लाइव वेबकैम डिटेक्शन",
+        liveTagEsp: "● लाइव ESP32-कैमरा स्ट्रीम",
+        liveTagAuto: "● ऑटो जूरी डेमो सक्रिय",
+        binsHeader: "स्वचालित कचरा पृथक्करण",
+        waiting: "कैमरे के सामने वस्तु दिखाएं",
+        empty: "स्कैनर तैयार — कोई कचरा नहीं",
+        bioLabel: "गीला / जैविक कचरा",
+        nonBioLabel: "प्लास्टिक अलग किया गया",
+        ewasteLabel: "धातु / ई-कचरा",
+        accLabel: "डिटेक्शन सटीकता (Confidence)",
+        bioBinTitle: "1. गीला / जैविक बिन",
+        bioBinDesc: "बचा हुआ भोजन, छिलके, पत्तियां, गीला कागज़",
+        nonBioBinTitle: "2. समर्पित प्लास्टिक सेक्शन",
+        nonBioBinDesc: "प्लास्टिक रैपर, बोतलें, पॉलिथीन, पैकेजिंग",
+        ewasteBinTitle: "3. धातु और ई-कचरा बिन",
+        ewasteBinDesc: "टिन के डिब्बे, फॉयल, चार्जर, मोबाइल फ़ोन, तार, बैटरी",
+        flapClosed: "ढक्कन बंद है",
+        flapOpen: "अलग हो रहा है -> ढक्कन खुला!",
+        quickSample: "त्वरित डेमो बटन (एक-क्लिक टेस्ट)",
+        testBio: "गीला / जैविक",
+        testNonBio: "प्लास्टिक",
+        testEwaste: "धातु / ई-कचरा",
+        voiceReady: "आरबीवीपी 2026 प्रदर्शनी के लिए हिल स्मार्ट डस्टबिन तैयार है।",
+        speakBio: (item) => `गीला जैविक कचरा पहचाना गया: ${item}। जैविक बिन खुल रहा है।`,
+        speakNonBio: (item) => `प्लास्टिक कचरा पहचाना गया: ${item}। प्लास्टिक सेक्शन में भेजा जा रहा है।`,
+        speakEwaste: (item) => `धातु या इलेक्ट्रॉनिक कचरा पहचाना गया: ${item}। ई-कचरा बिन में भेजा जा रहा है।`,
+        speakFull: "चेतावनी। डस्टबिन भरने वाला है। कलेक्टर को सूचना भेजी जा रही है।",
+        speakOfflineMode: "इंटरनेट बंद है। स्थानीय सेंसर और कचरा छंटाई बिना इंटरनेट के लगातार काम कर रहे हैं।",
+        speakHotspotSync: "हॉटस्पॉट जुड़ गया है। सुरक्षित अलर्ट कलेक्टर को भेजे जा रहे हैं।"
+      },
+      ne: {
+        title: "अफलाइन-फर्स्ट हिल स्मार्ट डस्टबिन र प्लास्टिक वर्गीकरण प्रणाली",
+        school: "प्रस्तुति: श्रेया र मिमगीना • जीएसएसएस चाकुङ, सोरेङ जिल्ला, सिक्किम",
+        voiceOn: "🔊 आवाज: चालू",
+        voiceOff: "🔇 आवाज: बन्द",
+        loadingModel: "एआई भिजन इन्जिन लोड हुँदैछ...",
+        modelReady: "तयार छ — वस्तु देखाउनुहोस् वा 'Auto Jury Demo' थिच्नुहोस्!",
+        camNoDevice: "वेबक्याम भेटिएन — अटो जुरी डेमो मोड सक्रिय!",
+        camHeaderLaptop: "प्रत्यक्ष डेमो — ल्यापटप क्यामेरा पहिचान",
+        camHeaderEsp: "प्रत्यक्ष हार्डवेयर — ESP32-क्यामेरा पहिचान",
+        camHeaderAuto: "स्वचालित आरबीभीपी २०२६ जुरी डेमो",
+        liveTagLaptop: "● प्रत्यक्ष वेबक्याम पहिचान",
+        liveTagEsp: "● प्रत्यक्ष ESP32-क्यामेरा स्ट्रिम",
+        liveTagAuto: "● अटो जुरी डेमो सक्रिय",
+        binsHeader: "स्वचालित फोहोर वर्गीकरण",
+        waiting: "क्यामेरामा वस्तु देखाउनुहोस्",
+        empty: "स्क्यानर तयार छ",
+        bioLabel: "भिजेको / कुहिने फोहोर",
+        nonBioLabel: "प्लास्टिक अलग गरियो",
+        ewasteLabel: "धातु / ई-फोहोर",
+        accLabel: "पहिचान शुद्धता (Confidence)",
+        bioBinTitle: "१. भिजेको / कुहिने बिन",
+        bioBinDesc: "खाना, फलफूलका बोक्रा, पात, भिजेको कागज",
+        nonBioBinTitle: "२. समर्पित प्लास्टिक खण्ड",
+        nonBioBinDesc: "प्लास्टिक र्‍यापर, बोतल, पोलिथिन, प्याकेजिङ",
+        ewasteBinTitle: "३. धातु र ई-फोहोर बिन",
+        ewasteBinDesc: "टिनका बट्टा, चार्जर, मोबाइल फोन, तार, ब्याट्री",
+        flapClosed: "ढक्कन बन्द छ",
+        flapOpen: "वर्गीकरण हुँदैछ -> ढक्कन खुल्यो!",
+        quickSample: "तत्काल डेमो बटन (एक-क्लिक परीक्षण)",
+        testBio: "भिजेको / कुहिने",
+        testNonBio: "प्लास्टिक",
+        testEwaste: "धातु / ई-फोहोर",
+        voiceReady: "आरबीभीपी २०२६ प्रदर्शनीका लागि हिल स्मार्ट डस्टबिन तयार छ।",
+        speakBio: (item) => `भिजेको कुहिने फोहोर पहिचान भयो: ${item}। कुहिने बिन खुल्दैछ।`,
+        speakNonBio: (item) => `प्लास्टिक फोहोर पहिचान भयो: ${item}। प्लास्टिक खण्डमा पठाइँदैछ।`,
+        speakEwaste: (item) => `धातु वा इलेक्ट्रोनिक फोहोर पहिचान भयो: ${item}। ई-फोहोर बिनमा पठाइँदैछ।`,
+        speakFull: "चेतावनी। डस्टबिन भरिन लागेको छ। संकलकलाई सूचना पठाइँदैछ।",
+        speakOfflineMode: "इन्टरनेट बन्द छ। स्थानीय सेन्सर र फोहोर वर्गीकरण बिना इन्टरनेट निरन्तर चलिरहेको छ।",
+        speakHotspotSync: "हटस्पट जोडियो। संकलक सूचनाहरू पठाइँदैछ।"
+      }
+    };
+
+    const IGNORED_CLASSES = ['person'];
+
+    const EWASTE_KEYWORDS = [
+      'cell phone', 'cellular telephone', 'mobile phone', 'phone', 'ipod', 'smartphone',
+      'laptop', 'notebook', 'computer', 'tv', 'monitor', 'screen', 'television',
+      'mouse', 'computer mouse', 'keyboard', 'remote', 'remote control',
+      'hard disc', 'modem', 'router', 'printer', 'joystick', 'charger', 'adapter',
+      'plug', 'electric', 'switch', 'cable', 'wire', 'cord', 'calculator', 'camera',
+      'clock', 'watch', 'headphone', 'earphone', 'microphone', 'loudspeaker', 'radio',
+      'battery', 'circuit', 'flashlight', 'lamp', 'can', 'tin', 'aluminum', 'metal', 'fork', 'spoon', 'knife'
+    ];
+
+    const BIO_KEYWORDS = [
+      'banana', 'apple', 'granny smith', 'orange', 'lemon', 'lime', 'pineapple',
+      'strawberry', 'fig', 'pomegranate', 'mango', 'fruit', 'vegetable', 'leaf',
+      'broccoli', 'carrot', 'hot dog', 'pizza', 'donut', 'cake', 'sandwich',
+      'cabbage', 'cauliflower', 'cucumber', 'potato', 'corn', 'mushroom', 'bread',
+      'food', 'book', 'paper', 'tissue', 'napkin', 'cardboard', 'envelope',
+      'potted plant', 'flower', 'daisy', 'rose', 'wood', 'plant', 'vase'
+    ];
+
+    const NONBIO_KEYWORDS = [
+      'bottle', 'water bottle', 'pop bottle', 'pill bottle', 'wine glass', 'cup', 'mug',
+      'bowl', 'plastic', 'glass', 'wrapper', 'packet', 'bag', 'handbag', 'backpack',
+      'pen', 'ballpoint', 'marker', 'box', 'jar', 'foil', 'straw', 'lighter', 'comb',
+      'scissors', 'toothbrush', 'hair brush', 'sunglasses', 'glasses', 'shoe', 'sneaker',
+      'toy', 'bucket', 'jug', 'perfume', 'lotion', 'soap', 'canister'
+    ];
+
+    function classifyObjectLabel(labelLower) {
+      if (EWASTE_KEYWORDS.some(k => labelLower.includes(k))) return 'EWASTE';
+      if (BIO_KEYWORDS.some(k => labelLower.includes(k))) return 'BIO';
+      if (NONBIO_KEYWORDS.some(k => labelLower.includes(k))) return 'NONBIO';
+      return null;
+    }
+
+    // Working Interactive Operating Architecture Button
+    function toggleOperatingArchitecture() {
+      offlineTestMode = !offlineTestMode;
+      const card = document.getElementById('archToggleCard');
+      const title = document.getElementById('archStateTitle');
+      const sub = document.getElementById('archStateSub');
+      const badge = document.getElementById('archBadge');
+      const t = I18N[currentLang];
+
+      if (offlineTestMode) {
+        card.classList.add('offline-sim');
+        badge.innerText = "Offline Mode";
+        badge.style.background = "rgba(245, 158, 11, 0.25)";
+        badge.style.color = "#fcd34d";
+        title.innerText = "No Internet (Sorting Active)";
+        title.style.color = "#fbbf24";
+        sub.innerText = `Local sensors sorting normally • ${queuedAlerts} alert(s) queued for hotspot`;
+        unlockAndSpeak(t.speakOfflineMode, "arch-offline", true);
+      } else {
+        card.classList.remove('offline-sim');
+        badge.innerText = "Hotspot Synced";
+        badge.style.background = "rgba(16, 185, 129, 0.25)";
+        badge.style.color = "#6ee7b7";
+        title.innerText = "Offline-First + Hotspot Ready";
+        title.style.color = "#38bdf8";
+        sub.innerText = queuedAlerts > 0
+          ? `Synced ${queuedAlerts} queued alert(s) to collector!`
+          : "Sorts without internet; hotspot only for alerts";
+        queuedAlerts = 0;
+        unlockAndSpeak(t.speakHotspotSync, "arch-online", true);
+      }
+    }
+
+    function toggleSimulateFull() {
+      simulatedFull = !simulatedFull;
+      const kpi = document.getElementById('kpiBinAlert');
+      const sub = document.getElementById('kpiTruckNote');
+      const btn = document.getElementById('btnSimFull');
+
+      if (simulatedFull) {
+        if (offlineTestMode) {
+          queuedAlerts++;
+          kpi.innerText = "BIN FULL (QUEUED OFFLINE)";
+          sub.innerText = "Will send to collector as soon as hotspot connects";
+          document.getElementById('archStateSub').innerText = `Local sensors sorting normally • ${queuedAlerts} alert(s) queued for hotspot`;
+        } else {
+          kpi.innerText = "BIN FULL -> ALERT SENT!";
+          sub.innerText = "Collector notified via hotspot to dispatch truck";
+        }
+        kpi.style.color = "#f87171";
+        btn.style.background = "#dc2626";
+        btn.style.color = "#fff";
+        unlockAndSpeak(I18N[currentLang].speakFull, "sim-full", true);
+      } else {
+        kpi.innerText = "READY (Not Full)";
+        kpi.style.color = "#34d399";
+        sub.innerText = "No fuel wasted on half-empty trips";
+        btn.style.background = "transparent";
+        btn.style.color = "#fca5a5";
+      }
+    }
+
+    function captureSample(label) {
+      if (!mobileNetModel || !classifier) return;
+      let mediaEl = document.getElementById('laptopVideo');
+      if (currentMode === 'esp') mediaEl = document.getElementById('espFeed');
+      if (!document.getElementById('uploadedTestImg').classList.contains('hidden')) {
+        mediaEl = document.getElementById('uploadedTestImg');
+      }
+
+      if (!mediaEl || (mediaEl.tagName === 'VIDEO' && mediaEl.readyState < 2)) {
+        alert("Webcam is not active. Use 'Auto Jury Demo' or '📷 Test Photo' if no camera is attached.");
+        return;
+      }
+
+      const activation = mobileNetModel.infer(mediaEl, true);
+      classifier.addExample(activation, label);
+      activation.dispose();
+
+      sampleCounts[label]++;
+      document.getElementById(`cnt${label}`).innerText = `${sampleCounts[label]} samples`;
+      document.getElementById('aiEngineMode').innerText = "Mode: Live-Trained KNN + Pre-Trained AI Active";
+
+      unlockAndSpeak(`Sample added for ${label}`, `train-${label}`, true);
+    }
+
+    function resetCustomSamples() {
+      if (classifier) classifier.clearAllClasses();
+      sampleCounts = { EMPTY: 0, BIO: 0, NONBIO: 0, EWASTE: 0 };
+      ['EMPTY', 'BIO', 'NONBIO', 'EWASTE'].forEach(k => {
+        document.getElementById(`cnt${k}`).innerText = "0 samples";
+      });
+      document.getElementById('aiEngineMode').innerText = "Mode: Pre-Trained AI Models Active";
+    }
+
+    function unlockAndSpeak(text, key, force = false) {
+      if (!voiceEnabled || !('speechSynthesis' in window)) return;
+      const now = Date.now();
+      if (!force && key === lastSpokenKey && (now - lastSpokenTime) < 3500) return;
+
+      lastSpokenKey = key;
+      lastSpokenTime = now;
+
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      if (currentLang === 'hi') utterance.lang = 'hi-IN';
+      else if (currentLang === 'ne') utterance.lang = 'ne-NP';
+      else utterance.lang = 'en-US';
+
+      utterance.rate = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      const btn = document.getElementById('btnVoice');
+      btn.classList.toggle('voice-on', voiceEnabled);
+      btn.innerText = voiceEnabled ? I18N[currentLang].voiceOn : I18N[currentLang].voiceOff;
+      if (voiceEnabled) {
+        unlockAndSpeak(I18N[currentLang].voiceReady, 'voice-toggle', true);
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function setLang(lang) {
+      currentLang = lang;
+      document.getElementById('langEn').classList.toggle('active', lang === 'en');
+      document.getElementById('langHi').classList.toggle('active', lang === 'hi');
+      document.getElementById('langNe').classList.toggle('active', lang === 'ne');
+
+      const t = I18N[lang];
+      document.getElementById('uiTitle').innerText = t.title;
+      document.getElementById('uiSchool').innerHTML = t.school;
+      document.getElementById('btnVoice').innerText = voiceEnabled ? t.voiceOn : t.voiceOff;
+      document.getElementById('uiBinsHeader').innerText = t.binsHeader;
+      document.getElementById('uiAccLabel').innerText = t.accLabel;
+      document.getElementById('bioBinTitle').innerText = t.bioBinTitle;
+      document.getElementById('bioBinDesc').innerText = t.bioBinDesc;
+      document.getElementById('nonBioBinTitle').innerText = t.nonBioBinTitle;
+      document.getElementById('nonBioBinDesc').innerText = t.nonBioBinDesc;
+      document.getElementById('ewasteBinTitle').innerText = t.ewasteBinTitle;
+      document.getElementById('ewasteBinDesc').innerText = t.ewasteBinDesc;
+      document.getElementById('uiQuickSample').innerText = t.quickSample;
+      document.getElementById('btnTestBio').innerText = t.testBio;
+      document.getElementById('btnTestNonBio').innerText = t.testNonBio;
+      document.getElementById('btnTestEwaste').innerText = t.testEwaste;
+      document.getElementById('modelStatus').innerText = mobileNetModel ? t.modelReady : t.loadingModel;
+
+      updateModeLabels();
+      if (!isSortingCooldown) {
+        document.getElementById('bioBinStatus').innerText = t.flapClosed;
+        document.getElementById('nonBioBinStatus').innerText = t.flapClosed;
+        document.getElementById('ewasteBinStatus').innerText = t.flapClosed;
+      }
+
+      unlockAndSpeak(t.voiceReady, `lang-${lang}`, true);
+      renderUI();
+    }
+
+    function updateModeLabels() {
+      const t = I18N[currentLang];
+      if (currentMode === 'laptop') {
+        document.getElementById('uiCamHeader').innerText = t.camHeaderLaptop;
+        document.getElementById('uiLiveTag').innerText = t.liveTagLaptop;
+      } else if (currentMode === 'esp') {
+        document.getElementById('uiCamHeader').innerText = t.camHeaderEsp;
+        document.getElementById('uiLiveTag').innerText = t.liveTagEsp;
+      } else {
+        document.getElementById('uiCamHeader').innerText = t.camHeaderAuto;
+        document.getElementById('uiLiveTag').innerText = t.liveTagAuto;
+      }
+    }
+
+    async function switchMode(mode) {
+      currentMode = mode;
+      const btnEsp = document.getElementById('btnModeEsp');
+      const btnLaptop = document.getElementById('btnModeLaptop');
+      const btnAuto = document.getElementById('btnModeAutoDemo');
+
+      const videoEl = document.getElementById('laptopVideo');
+      const espImg = document.getElementById('espFeed');
+      const uploadedImg = document.getElementById('uploadedTestImg');
+      const espPlaceholder = document.getElementById('espPlaceholder');
+      const autoCanvas = document.getElementById('autoDemoCanvas');
+
+      btnEsp.classList.remove('active-esp');
+      btnLaptop.classList.remove('active-laptop');
+      btnAuto.classList.remove('active-auto');
+
+      stopLaptopCamera();
+      stopAutoDemo();
+      clearCanvas();
+
+      videoEl.classList.add('hidden');
+      espImg.classList.add('hidden');
+      uploadedImg.classList.add('hidden');
+      espPlaceholder.classList.add('hidden');
+      autoCanvas.classList.add('hidden');
+
+      updateModeLabels();
+
+      if (mode === 'laptop') {
+        btnLaptop.classList.add('active-laptop');
+        videoEl.classList.remove('hidden');
+        await startLaptopCamera();
+      } else if (mode === 'esp') {
+        btnEsp.classList.add('active-esp');
+        if (lastEspTimestamp > 0) {
+          espImg.classList.remove('hidden');
+        } else {
+          espPlaceholder.classList.remove('hidden');
+        }
+      } else if (mode === 'autodemo') {
+        btnAuto.classList.add('active-auto');
+        autoCanvas.classList.remove('hidden');
+        startAutoDemo();
+      }
+    }
+
+    // Zero-Fail Automated Jury Showcase Loop (Visualizes live scanning + bounding boxes + 3-way sorting)
+    function startAutoDemo() {
+      const samples = [
+        { category: 'BIO', item: 'BANANA PEEL & LEAF', conf: '96.4', color: '#10b981', tag: 'WET / BIO: BANANA PEEL (96%)', icon: '🍌🍂' },
+        { category: 'NONBIO', item: 'PLASTIC WATER BOTTLE', conf: '97.8', color: '#f59e0b', tag: 'PLASTIC: WATER BOTTLE (98%)', icon: '🧴♻️' },
+        { category: 'EWASTE', item: 'OLD MOBILE & CHARGER', conf: '95.2', color: '#8b5cf6', tag: 'E-WASTE: MOBILE & WIRE (95%)', icon: '📱🔌' }
+      ];
+
+      function runStep() {
+        if (currentMode !== 'autodemo') return;
+        const sample = samples[autoDemoStep % samples.length];
+        autoDemoStep++;
+
+        const canvas = document.getElementById('autoDemoCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = 640;
+        canvas.height = 480;
+
+        // Dark tech grid background
+        ctx.fillStyle = '#060d1c';
+        ctx.fillRect(0, 0, 640, 480);
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx < 640; gx += 40) {
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, 480); ctx.stroke();
+        }
+        for (let gy = 0; gy < 480; gy += 40) {
+          ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(640, gy); ctx.stroke();
+        }
+
+        // Draw simulated waste item illustration in center
+        ctx.font = '96px Segoe UI Emoji, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(sample.icon, 320, 265);
+
+        // Draw AI Detection Bounding Box
+        ctx.strokeStyle = sample.color;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(150, 115, 340, 250);
+
+        // Label header
+        ctx.fillStyle = sample.color;
+        ctx.fillRect(150, 82, 340, 33);
+        ctx.fillStyle = sample.category === 'NONBIO' ? '#0f172a' : '#ffffff';
+        ctx.font = 'bold 16px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(sample.tag, 160, 104);
+
+        // Footer telemetry
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '14px Segoe UI, sans-serif';
+        ctx.fillText('GSSS Chakung Offline-First Sensor + Vision Pipeline', 150, 395);
+
+        manualTrigger(sample.category, sample.item, sample.conf, 'AUTO-DEMO');
+      }
+
+      runStep();
+      autoDemoTimer = setInterval(runStep, 4500);
+    }
+
+    function stopAutoDemo() {
+      if (autoDemoTimer) {
+        clearInterval(autoDemoTimer);
+        autoDemoTimer = null;
+      }
+    }
+
+    // Allows testing any local photo file on the computer immediately
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      stopLaptopCamera();
+      stopAutoDemo();
+      clearCanvas();
+
+      document.getElementById('laptopVideo').classList.add('hidden');
+      document.getElementById('espFeed').classList.add('hidden');
+      document.getElementById('espPlaceholder').classList.add('hidden');
+      document.getElementById('autoDemoCanvas').classList.add('hidden');
+
+      const imgEl = document.getElementById('uploadedTestImg');
+      imgEl.classList.remove('hidden');
+      imgEl.src = URL.createObjectURL(file);
+      imgEl.onload = async () => {
+        await detectAndSegregate(imgEl, 'PHOTO-TEST');
+      };
+    }
+
+    async function startLaptopCamera() {
+      const badge = document.getElementById('laptopConnBadge');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("Webcam API unavailable");
+        }
+        if (laptopStream) stopLaptopCamera();
+        laptopStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        const videoEl = document.getElementById('laptopVideo');
+        videoEl.srcObject = laptopStream;
+        await videoEl.play();
+
+        badge.innerText = 'Live';
+        document.getElementById('modelStatus').innerText = I18N[currentLang].modelReady;
+
+        if (!loopRunning) {
+          loopRunning = true;
+          runLiveDetectionLoop();
+        }
+      } catch (err) {
+        console.warn("Webcam not found or blocked, falling back to Auto Jury Demo:", err);
+        badge.innerText = 'No Cam';
+        document.getElementById('modelStatus').innerText = I18N[currentLang].camNoDevice;
+        // Automatically switch to Auto Jury Demo so the user never sees a broken black screen
+        switchMode('autodemo');
+      }
+    }
+
+    function stopLaptopCamera() {
+      loopRunning = false;
+      if (laptopStream) {
+        laptopStream.getTracks().forEach(track => track.stop());
+        laptopStream = null;
+      }
+    }
+
+    function clearCanvas() {
+      const canvas = document.getElementById('bboxCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function drawBoundingBoxes(mediaEl, predictions, customLabel = null, customConf = null) {
+      const canvas = document.getElementById('bboxCanvas');
+      const ctx = canvas.getContext('2d');
+
+      const width = mediaEl.videoWidth || mediaEl.naturalWidth || 640;
+      const height = mediaEl.videoHeight || mediaEl.naturalHeight || 480;
+      canvas.width = width;
+      canvas.height = height;
+
+      ctx.clearRect(0, 0, width, height);
+
+      if (customLabel && customLabel !== 'EMPTY') {
+        let boxColor = '#10b981';
+        if (customLabel === 'NONBIO') boxColor = '#f59e0b';
+        if (customLabel === 'EWASTE') boxColor = '#8b5cf6';
+
+        const padX = width * 0.16;
+        const padY = height * 0.14;
+        const boxW = width - padX * 2;
+        const boxH = height - padY * 2;
+
+        ctx.strokeStyle = boxColor;
+        ctx.lineWidth = 5;
+        ctx.strokeRect(padX, padY, boxW, boxH);
+
+        const tagText = `LIVE MATCH: ${customLabel} (${customConf}%)`;
+        ctx.font = 'bold 17px Segoe UI, sans-serif';
+        const tw = ctx.measureText(tagText).width;
+        ctx.fillStyle = boxColor;
+        ctx.fillRect(padX, padY - 30, tw + 16, 28);
+        ctx.fillStyle = customLabel === 'NONBIO' ? '#0f172a' : '#ffffff';
+        ctx.fillText(tagText, padX + 8, padY - 10);
+      }
+
+      predictions.forEach(pred => {
+        const labelLower = pred.class.toLowerCase();
+        if (IGNORED_CLASSES.includes(labelLower)) return;
+
+        const [x, y, w, h] = pred.bbox;
+        const category = classifyObjectLabel(labelLower);
+        const scorePct = (pred.score * 100).toFixed(0);
+
+        let boxColor = '#38bdf8';
+        let tagText = `${pred.class.toUpperCase()} (${scorePct}%)`;
+
+        if (category === 'EWASTE') {
+          boxColor = '#8b5cf6';
+          tagText = `METAL/E-WASTE: ${pred.class.toUpperCase()} (${scorePct}%)`;
+        } else if (category === 'BIO') {
+          boxColor = '#10b981';
+          tagText = `WET/BIO: ${pred.class.toUpperCase()} (${scorePct}%)`;
+        } else if (category === 'NONBIO') {
+          boxColor = '#f59e0b';
+          tagText = `PLASTIC: ${pred.class.toUpperCase()} (${scorePct}%)`;
+        }
+
+        ctx.strokeStyle = boxColor;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x, y, w, h);
+
+        ctx.font = 'bold 15px Segoe UI, sans-serif';
+        const textWidth = ctx.measureText(tagText).width;
+        const labelY = y > 26 ? y - 26 : y;
+
+        ctx.fillStyle = boxColor;
+        ctx.fillRect(x, labelY, textWidth + 12, 24);
+
+        ctx.fillStyle = category === 'NONBIO' ? '#0f172a' : '#ffffff';
+        ctx.fillText(tagText, x + 6, labelY + 17);
+      });
+    }
+
+    async function runLiveDetectionLoop() {
+      while (loopRunning && currentMode === 'laptop') {
+        const videoEl = document.getElementById('laptopVideo');
+        if (mobileNetModel && videoEl.readyState >= 2) {
+          try {
+            await detectAndSegregate(videoEl, 'LAPTOP');
+          } catch (e) {
+            console.error(e);
+          }
+        }
+        await new Promise(r => setTimeout(r, 220));
+      }
+    }
+
+    async function pollEspCam() {
+      try {
+        const res = await fetch('/api/frame');
+        const data = await res.json();
+        const badge = document.getElementById('espConnBadge');
+
+        if (data.timestamp && (Date.now() - data.timestamp) < 6000) {
+          badge.innerText = 'Connected';
+          badge.style.background = '#16a34a';
+          badge.style.color = '#fff';
+        } else {
+          badge.innerText = data.timestamp ? 'Idle' : 'Standby';
+          badge.style.background = 'rgba(0,0,0,0.28)';
+          badge.style.color = 'inherit';
+        }
+
+        if (currentMode === 'esp' && data.image && data.timestamp !== lastEspTimestamp) {
+          lastEspTimestamp = data.timestamp;
+          const espImg = document.getElementById('espFeed');
+          const espPlaceholder = document.getElementById('espPlaceholder');
+          espPlaceholder.classList.add('hidden');
+          espImg.classList.remove('hidden');
+          espImg.src = data.image;
+          espImg.onload = () => detectAndSegregate(espImg, 'ESP32-CAM');
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    async function init() {
+      try {
+        classifier = knnClassifier.create();
+        mobileNetModel = await mobilenet.load({ version: 2, alpha: 1.0 });
+        cocoModel = await cocoSsd.load({ base: 'lite_mobilenet_v2' });
+        document.getElementById('modelStatus').innerText = I18N[currentLang].modelReady;
+      } catch (e) {
+        console.warn("Offline AI model fallback:", e);
+        document.getElementById('modelStatus').innerText = "Offline Mode Ready — Use Auto Jury Demo or Simulation Buttons!";
+      }
+      await startLaptopCamera();
+      setInterval(pollEspCam, 1000);
+    }
+
+    function triggerBinFlap(binType, itemName, confidence, sourceLabel) {
+      if (isSortingCooldown) return;
+      isSortingCooldown = true;
+
+      const t = I18N[currentLang];
+      const bioCard = document.getElementById('bioBinCard');
+      const nonBioCard = document.getElementById('nonBioBinCard');
+      const ewasteCard = document.getElementById('ewasteBinCard');
+
+      if (binType === 'BIO') {
+        bioCount++;
+        document.getElementById('bioBinCount').innerText = bioCount;
+        bioCard.classList.add('open-bio');
+        document.getElementById('bioBinStatus').innerText = t.flapOpen;
+      } else if (binType === 'NONBIO') {
+        plasticCount++;
+        document.getElementById('nonBioBinCount').innerText = plasticCount;
+        document.getElementById('kpiPlasticCount').innerText = `${plasticCount} Items`;
+        nonBioCard.classList.add('open-nonbio');
+        document.getElementById('nonBioBinStatus').innerText = t.flapOpen;
+      } else if (binType === 'EWASTE') {
+        ewasteCount++;
+        document.getElementById('ewasteBinCount').innerText = ewasteCount;
+        ewasteCard.classList.add('open-ewaste');
+        document.getElementById('ewasteBinStatus').innerText = t.flapOpen;
+      }
+
+      addLog(binType, itemName, confidence, sourceLabel);
+
+      setTimeout(() => {
+        bioCard.classList.remove('open-bio');
+        nonBioCard.classList.remove('open-nonbio');
+        ewasteCard.classList.remove('open-ewaste');
+        document.getElementById('bioBinStatus').innerText = I18N[currentLang].flapClosed;
+        document.getElementById('nonBioBinStatus').innerText = I18N[currentLang].flapClosed;
+        document.getElementById('ewasteBinStatus').innerText = I18N[currentLang].flapClosed;
+        isSortingCooldown = false;
+      }, 2200);
+    }
+
+    function addLog(category, item, confidence, sourceLabel) {
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const labelMap = { BIO: 'WET/BIO', NONBIO: 'PLASTIC', EWASTE: 'METAL/E-WASTE' };
+      logs.unshift({ time: timeStr, category, displayCat: labelMap[category] || category, item, confidence, source: sourceLabel });
+      if (logs.length > 15) logs.pop();
+
+      const logBox = document.getElementById('logBox');
+      logBox.innerHTML = logs.map(entry => {
+        let color = '#34d399';
+        if (entry.category === 'NONBIO') color = '#fbbf24';
+        if (entry.category === 'EWASTE') color = '#a78bfa';
+        return `<div class="log-entry">
+          <span><strong>[${entry.time}]</strong> <small style="color:#64748b;">(${entry.source})</small> ${entry.item}</span>
+          <span style="color:${color}; font-weight:700;">${entry.displayCat} (${entry.confidence}%)</span>
+        </div>`;
+      }).join('');
+    }
+
+    async function detectAndSegregate(mediaEl, sourceLabel) {
+      if (!mobileNetModel) return;
+
+      const t = I18N[currentLang];
+      let status = 'empty';
+      let command = 'EMPTY';
+      let detectedName = '';
+      let probPct = '0.0';
+      let displayList = [];
+      let customMatchedLabel = null;
+
+      let objectDetections = [];
+      if (cocoModel) {
+        const rawDetections = await cocoModel.detect(mediaEl, 5, 0.25);
+        objectDetections = rawDetections.filter(d => !IGNORED_CLASSES.includes(d.class.toLowerCase()));
+      }
+
+      if (classifier && classifier.getNumClasses() > 0) {
+        const activation = mobileNetModel.infer(mediaEl, true);
+        const knnResult = await classifier.predictClass(activation, 5);
+        activation.dispose();
+
+        const topLabel = knnResult.label;
+        const conf = knnResult.confidences[topLabel] || 0;
+        probPct = (conf * 100).toFixed(1);
+
+        displayList = Object.entries(knnResult.confidences)
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, v]) => ({ name: `Live Sample: ${k}`, pct: (v * 100).toFixed(1) }));
+
+        if (conf >= 0.65 && topLabel !== 'EMPTY') {
+          customMatchedLabel = topLabel;
+          detectedName = `${topLabel} SAMPLE`;
+          status = topLabel;
+          command = `${topLabel}:${detectedName}`;
+          triggerBinFlap(topLabel, detectedName, probPct, sourceLabel);
+
+          if (topLabel === 'EWASTE') unlockAndSpeak(t.speakEwaste("Metal or Electronic Item"), `knn-ewaste`);
+          else if (topLabel === 'BIO') unlockAndSpeak(t.speakBio("Wet Organic Item"), `knn-bio`);
+          else if (topLabel === 'NONBIO') unlockAndSpeak(t.speakNonBio("Plastic Item"), `knn-nonbio`);
+        } else {
+          status = 'empty';
+        }
+      }
+
+      if (!customMatchedLabel && classifier.getNumClasses() === 0) {
+        for (const det of objectDetections) {
+          const cat = classifyObjectLabel(det.class.toLowerCase());
+          if (cat) {
+            status = cat;
+            detectedName = det.class.toUpperCase();
+            probPct = (det.score * 100).toFixed(1);
+            command = `${cat}:${detectedName}`;
+            displayList = objectDetections.slice(0, 3).map(d => ({
+              name: d.class,
+              pct: (d.score * 100).toFixed(1)
+            }));
+            break;
+          }
+        }
+
+        if (command === 'EMPTY') {
+          const mnPreds = await mobileNetModel.classify(mediaEl, 5);
+          if (mnPreds && mnPreds.length > 0) {
+            displayList = mnPreds.slice(0, 3).map(p => ({
+              name: p.className.split(',')[0],
+              pct: (p.probability * 100).toFixed(1)
+            }));
+
+            for (const pred of mnPreds) {
+              if (pred.probability < 0.15) continue;
+              const cat = classifyObjectLabel(pred.className.toLowerCase());
+              if (cat) {
+                status = cat;
+                detectedName = pred.className.split(',')[0].toUpperCase();
+                probPct = (pred.probability * 100).toFixed(1);
+                command = `${cat}:${detectedName}`;
+                break;
+              }
+            }
+          }
+        }
+
+        if (command !== 'EMPTY') {
+          triggerBinFlap(status, detectedName, probPct, sourceLabel);
+          if (status === 'EWASTE') unlockAndSpeak(t.speakEwaste(detectedName), `ewaste-${detectedName}`);
+          else if (status === 'BIO') unlockAndSpeak(t.speakBio(detectedName), `bio-${detectedName}`);
+          else if (status === 'NONBIO') unlockAndSpeak(t.speakNonBio(detectedName), `nonbio-${detectedName}`);
+        }
+      }
+
+      drawBoundingBoxes(mediaEl, objectDetections, customMatchedLabel, probPct);
+      lastState = { status, item: detectedName, prob: probPct, detections: displayList };
+      renderUI();
+
+      const now = Date.now();
+      if (command !== 'EMPTY' && (now - lastApiPushTime) > 1000) {
+        lastApiPushTime = now;
+        fetch('/api/result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            classification: command,
+            item: detectedName,
+            category: status,
+            confidence: probPct,
+            source: sourceLabel
+          })
+        }).catch(() => {});
+      }
+    }
+
+    function renderUI() {
+      const t = I18N[currentLang];
+      const badge = document.getElementById('resultBadge');
+      const accPercent = document.getElementById('accuracyPercent');
+      const accFill = document.getElementById('accuracyFill');
+      const top3List = document.getElementById('top3List');
+
+      const { status, item, prob, detections } = lastState;
+
+      accPercent.innerText = `${prob}%`;
+      accFill.style.width = `${Math.min(100, Math.max(0, prob))}%`;
+
+      if (status === 'EWASTE') {
+        badge.className = "category-pill cat-ewaste";
+        badge.innerText = `${t.ewasteLabel} (${item})`;
+      } else if (status === 'BIO') {
+        badge.className = "category-pill cat-bio";
+        badge.innerText = `${t.bioLabel} (${item})`;
+      } else if (status === 'NONBIO') {
+        badge.className = "category-pill cat-nonbio";
+        badge.innerText = `${t.nonBioLabel} (${item})`;
+      } else if (status === 'empty') {
+        badge.className = "category-pill cat-idle";
+        badge.innerText = t.empty;
+      } else {
+        badge.className = "category-pill cat-idle";
+        badge.innerText = t.waiting;
+      }
+
+      if (detections && detections.length > 0) {
+        top3List.innerHTML = detections.map((d, idx) => {
+          return `<div class="match-line"><span>#${idx + 1} ${d.name}</span><span>${d.pct}%</span></div>`;
+        }).join('');
+      } else {
+        top3List.innerHTML = '';
+      }
+    }
+
+    function manualTrigger(category, sampleName, customConf = "98.5", customSrc = null) {
+      const t = I18N[currentLang];
+      const sourceLabel = customSrc || (currentMode === 'esp' ? 'ESP32-CAM' : 'DEMO');
+      lastState = {
+        status: category,
+        item: sampleName,
+        prob: customConf,
+        detections: [{ name: sampleName.toLowerCase(), pct: customConf }]
+      };
+      renderUI();
+      triggerBinFlap(category, sampleName, customConf, sourceLabel);
+
+      if (category === 'EWASTE') {
+        unlockAndSpeak(t.speakEwaste(sampleName), `manual-ewaste-${sampleName}`, true);
+      } else if (category === 'BIO') {
+        unlockAndSpeak(t.speakBio(sampleName), `manual-bio-${sampleName}`, true);
+      } else {
+        unlockAndSpeak(t.speakNonBio(sampleName), `manual-nonbio-${sampleName}`, true);
+      }
+
+      fetch('/api/result', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          classification: `${category}:${sampleName}`,
+          item: sampleName,
+          category,
+          confidence: customConf,
+          source: sourceLabel
+        })
+      }).catch(() => {});
+
+      setTimeout(() => {
+        fetch('/api/result', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ classification: "EMPTY" })
+        }).catch(() => {});
+      }, 2400);
+    }
+
+    init();
+  </script>
+</body>
+</html>

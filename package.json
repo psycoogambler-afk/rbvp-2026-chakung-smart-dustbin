@@ -1,0 +1,13 @@
+{
+  "name": "rbvp-2026-chakung-hill-smart-dustbin",
+  "version": "9.1.0",
+  "description": "RBVP 2026 Showcase - gsss chakung, soreng district sikkim, VK✨",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  }
+}
