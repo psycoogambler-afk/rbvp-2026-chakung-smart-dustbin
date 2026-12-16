@@ -919,7 +919,7 @@
       if (mode === 'laptop') {
         btnLaptop.classList.add('active-laptop');
         videoEl.classList.remove('hidden');
-        await startLaptopCamera();
+        await startLaptopCamera(isAuto);
       } else if (mode === 'esp') {
         btnEsp.classList.add('active-esp');
         if (lastEspTimestamp > 0 || espUseDirectIp) {
@@ -1024,39 +1024,72 @@
       };
     }
 
-    async function startLaptopCamera() {
+    async function startLaptopCamera(allowAutoDemoFallback = true) {
       const badge = document.getElementById('laptopConnBadge');
+      const statusEl = document.getElementById('modelStatus');
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new Error("Webcam API unavailable");
+          throw new Error("Webcam API requires HTTPS or localhost");
         }
         if (laptopStream) stopLaptopCamera();
-        laptopStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
-        });
+
+        try {
+          laptopStream = await navigator.mediaDevices.getUserMedia({
+            video: { width: { ideal: 640 }, height: { ideal: 480 } },
+            audio: false
+          });
+        } catch (firstErr) {
+          if (firstErr && (firstErr.name === 'OverconstrainedError' || firstErr.name === 'ConstraintNotSatisfiedError')) {
+            laptopStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } else {
+            throw firstErr;
+          }
+        }
+
         const videoEl = document.getElementById('laptopVideo');
         videoEl.srcObject = laptopStream;
         await videoEl.play();
 
         badge.innerText = 'Live';
-        document.getElementById('modelStatus').innerText = I18N[currentLang].modelReady;
+        badge.style.background = '#16a34a';
+        badge.style.color = '#fff';
+        statusEl.innerText = mobileNetModel ? I18N[currentLang].modelReady : 'Laptop Camera Live — Loading AI Models...';
 
         if (!loopRunning) {
           loopRunning = true;
           runLiveDetectionLoop();
         }
       } catch (err) {
-        console.warn("Webcam not found or blocked, falling back to Auto Jury Demo:", err);
-        badge.innerText = 'No Cam';
-        document.getElementById('modelStatus').innerText = I18N[currentLang].camNoDevice;
-        // Automatically switch to Auto Jury Demo so the user never sees a broken black screen
-        switchMode('autodemo', true);
+        console.warn("Webcam error:", err);
+        badge.innerText = 'Blocked';
+        badge.style.background = '#b91c1c';
+        badge.style.color = '#fff';
+
+        let reason = I18N[currentLang].camNoDevice;
+        if (err && err.name === 'NotAllowedError') {
+          reason = 'Camera permission denied — click the camera/lock icon in browser address bar and Allow.';
+        } else if (err && err.name === 'NotReadableError') {
+          reason = 'Webcam is busy in another tab/app — close other tabs using the camera, then click Laptop Cam again.';
+        } else if (err && err.name === 'NotFoundError') {
+          reason = 'No webcam device found on this PC.';
+        } else if (err && err.message) {
+          reason = `Webcam unavailable (${err.message}).`;
+        }
+        statusEl.innerText = reason;
+
+        if (allowAutoDemoFallback) {
+          badge.innerText = 'No Cam';
+          switchMode('autodemo', true);
+        }
       }
     }
 
     function stopLaptopCamera() {
       loopRunning = false;
+      const videoEl = document.getElementById('laptopVideo');
+      if (videoEl) {
+        videoEl.srcObject = null;
+      }
       if (laptopStream) {
         laptopStream.getTracks().forEach(track => track.stop());
         laptopStream = null;
@@ -1272,6 +1305,12 @@
       if (espDirectIp) {
         document.getElementById('espIpInput').value = espDirectIp;
       }
+      await pollEspCam();
+      if (currentMode !== 'esp') {
+        await startLaptopCamera(true);
+      }
+      setInterval(pollEspCam, 1000);
+
       try {
         classifier = knnClassifier.create();
         mobileNetModel = await mobilenet.load({ version: 2, alpha: 1.0 });
@@ -1281,11 +1320,6 @@
         console.warn("Offline AI model fallback:", e);
         document.getElementById('modelStatus').innerText = "Offline Mode Ready — Use Auto Jury Demo or Simulation Buttons!";
       }
-      await pollEspCam();
-      if (currentMode !== 'esp') {
-        await startLaptopCamera();
-      }
-      setInterval(pollEspCam, 1000);
     }
 
     function triggerBinFlap(binType, itemName, confidence, sourceLabel) {
