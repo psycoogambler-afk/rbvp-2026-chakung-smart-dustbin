@@ -192,9 +192,10 @@ void connectWiFi() {
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
 
-  Serial.begin(115200);
+  // 9600 baud matches Arduino Uno SoftwareSerial (D2/D3) & ESP32 Serial2 (16/15)
+  Serial.begin(9600);
   Serial.println();
-  Serial.println(F("RBVP 2026 ESP32-CAM Only Mode Starting..."));
+  Serial.println(F("RBVP 2026 ESP32-CAM Starting (9600 UART)..."));
   pinMode(FLASH_LED_PIN, OUTPUT);
   digitalWrite(FLASH_LED_PIN, LOW);
 
