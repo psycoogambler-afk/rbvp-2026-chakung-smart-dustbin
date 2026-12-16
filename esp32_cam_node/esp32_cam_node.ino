@@ -1,5 +1,6 @@
 #include "esp_camera.h"
 #include <WiFi.h>
+#include <WebServer.h>
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #include "soc/soc.h"
@@ -7,15 +8,15 @@
 
 // ============================================================================
 // RBVP 2026 — ESP32-CAM 2-Way Smart Dustbin (BIO vs NON-BIO with Direct Servos)
+// Supports BOTH:
+//   1. Render Cloud Relay (POSTs frames to Render + sends X-ESP-IP header)
+//   2. Direct Local IP Server on port 80 (/capture, /sort?type=BIO|NONBIO, /)
 //
 // SERVO WIRING (on AI-Thinker ESP32-CAM):
 //   Bio / Wet Servo Signal     -> GPIO 13
 //   Non-Bio / Dry Servo Signal -> GPIO 14
 //   Servo +5V (Red)            -> External 5V 3A Power Supply (NOT 3.3V!)
 //   Servo GND (Brown/Black)    -> Common GND with ESP32-CAM & 5V Supply
-//
-// NOTE: Uses LEDC channels 2 & 3 (50Hz) so Camera LEDC channel 0 is untouched.
-//       Disconnect external RX/TX wires on U0R/U0T while flashing.
 // ============================================================================
 
 const char* ssid = "LearningLinksFoundation";
@@ -52,10 +53,15 @@ const char* serverUrl = "https://rbvp-2026-chakung-hill-smart-dustbin.onrender.c
 #define PCLK_GPIO_NUM     22
 #define FLASH_LED_PIN      4
 
+WebServer webServer(80);
+
 bool cameraReady = false;
 bool binIsFull = false;
+bool webServerStarted = false;
 unsigned long lastCapture = 0;
 unsigned long lastWifiAttempt = 0;
+unsigned long lastFlapDoneMs = 0;
+String lastCommand = "EMPTY";
 
 void writeServoAngle(uint8_t pin, int angle) {
   int clamped = constrain(angle, 0, 180);
@@ -80,12 +86,82 @@ void initServos() {
 }
 
 void openBinFlap(uint8_t servoPin, const char* label) {
+  if (binIsFull || (millis() - lastFlapDoneMs < 1000)) return;
+  lastCommand = label;
   Serial.println(label);
   writeServoAngle(servoPin, SERVO_OPEN_ANGLE);
   delay(FLAP_OPEN_MS);
   writeServoAngle(servoPin, SERVO_CLOSED_ANGLE);
   delay(400);
   releaseServo(servoPin);
+  lastFlapDoneMs = millis();
+}
+
+void sendCorsHeaders() {
+  webServer.sendHeader("Access-Control-Allow-Origin", "*");
+  webServer.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+  webServer.sendHeader("Access-Control-Allow-Headers", "*");
+  webServer.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+}
+
+void handleRoot() {
+  sendCorsHeaders();
+  String json = "{";
+  json += "\"status\":\"OK\",";
+  json += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
+  json += "\"ssid\":\"" + String(ssid) + "\",";
+  json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
+  json += "\"binFull\":" + String(binIsFull ? "true" : "false") + ",";
+  json += "\"lastCommand\":\"" + lastCommand + "\"";
+  json += "}";
+  webServer.send(200, "application/json", json);
+}
+
+void handleCapture() {
+  sendCorsHeaders();
+  if (!cameraReady) {
+    webServer.send(503, "text/plain", "Camera not ready");
+    return;
+  }
+  camera_fb_t* fb = esp_camera_fb_get();
+  if (!fb) {
+    webServer.send(500, "text/plain", "Capture failed");
+    return;
+  }
+  webServer.send_P(200, "image/jpeg", (const char*)fb->buf, fb->len);
+  esp_camera_fb_return(fb);
+}
+
+void handleSort() {
+  sendCorsHeaders();
+  String type = webServer.arg("type");
+  type.toUpperCase();
+  if (type == "BIO") {
+    webServer.send(200, "text/plain", "OK:BIO");
+    openBinFlap(SERVO_BIO_PIN, "BIO:DIRECT_IP");
+  } else if (type == "NONBIO" || type == "EWASTE") {
+    webServer.send(200, "text/plain", "OK:NONBIO");
+    openBinFlap(SERVO_NONBIO_PIN, "NONBIO:DIRECT_IP");
+  } else {
+    webServer.send(400, "text/plain", "Use ?type=BIO or ?type=NONBIO");
+  }
+}
+
+void startLocalWebServer() {
+  if (webServerStarted || WiFi.status() != WL_CONNECTED) return;
+  webServer.on("/", HTTP_GET, handleRoot);
+  webServer.on("/capture", HTTP_GET, handleCapture);
+  webServer.on("/sort", HTTP_GET, handleSort);
+  webServer.onNotFound([]() {
+    sendCorsHeaders();
+    if (webServer.method() == HTTP_OPTIONS) {
+      webServer.send(204);
+    } else {
+      webServer.send(404, "text/plain", "Not found");
+    }
+  });
+  webServer.begin();
+  webServerStarted = true;
 }
 
 void connectWiFi() {
@@ -98,6 +174,12 @@ void connectWiFi() {
   unsigned long start = millis();
   while (WiFi.status() != WL_CONNECTED && (millis() - start < 15000)) {
     delay(500);
+  }
+
+  if (WiFi.status() == WL_CONNECTED) {
+    startLocalWebServer();
+    Serial.print("CAM:READY IP=");
+    Serial.println(WiFi.localIP().toString());
   }
 }
 
@@ -143,13 +225,9 @@ void setup() {
   }
   cameraReady = true;
 
-  // Initialize servos after camera so LEDC channels stay cleanly separated
   initServos();
-
   connectWiFi();
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("CAM:READY");
-  } else {
+  if (WiFi.status() != WL_CONNECTED) {
     Serial.println("CAM:WIFI_WAIT");
   }
 }
@@ -162,18 +240,18 @@ void loop() {
     if (status == "STATUS:READY") binIsFull = false;
   }
 
-  if (!cameraReady || binIsFull) return;
+  if (!cameraReady) return;
 
   if (WiFi.status() != WL_CONNECTED) {
     if (millis() - lastWifiAttempt >= 10000) {
       lastWifiAttempt = millis();
       connectWiFi();
-      if (WiFi.status() == WL_CONNECTED) {
-        Serial.println("CAM:READY");
-      }
     }
     return;
   }
+
+  webServer.handleClient();
+  if (binIsFull) return;
 
   if (millis() - lastCapture >= 1500) {
     lastCapture = millis();
@@ -188,6 +266,7 @@ void loop() {
     bool sorted = false;
     if (http.begin(client, serverUrl)) {
       http.addHeader("Content-Type", "image/jpeg");
+      http.addHeader("X-ESP-IP", WiFi.localIP().toString());
       int httpResponseCode = http.POST(fb->buf, fb->len);
       if (httpResponseCode == 200) {
         String response = http.getString();

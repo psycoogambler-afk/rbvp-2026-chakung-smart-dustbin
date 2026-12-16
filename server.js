@@ -10,6 +10,7 @@ app.use(express.static(__dirname));
 let latestImageBase64 = null;
 let lastFrameTimestamp = 0;
 let latestResult = "EMPTY";
+let latestEspIp = null;
 let segregationLog = [];
 
 app.get('/health', (req, res) => {
@@ -26,6 +27,10 @@ app.post('/api/classify', express.raw({ type: 'image/jpeg', limit: '2mb' }), (re
   }
   latestImageBase64 = `data:image/jpeg;base64,${req.body.toString('base64')}`;
   lastFrameTimestamp = Date.now();
+  const espIpHeader = req.headers['x-esp-ip'];
+  if (espIpHeader) {
+    latestEspIp = String(espIpHeader).trim();
+  }
   res.send(latestResult);
 });
 
@@ -33,7 +38,8 @@ app.get('/api/frame', (req, res) => {
   res.json({
     image: latestImageBase64,
     timestamp: lastFrameTimestamp,
-    result: latestResult
+    result: latestResult,
+    espIp: latestEspIp
   });
 });
 

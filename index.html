@@ -382,6 +382,15 @@
           <span style="font-size:0.75rem; color:#64748b;">Sensors + AI Vision</span>
         </div>
 
+        <!-- ESP32-CAM IP Connect Bar (shown in Live ESP32-CAM mode) -->
+        <div id="espIpBar" class="hidden" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:rgba(15,23,42,0.85); border:1px solid rgba(56,189,248,0.28); border-radius:10px; padding:8px 10px; margin-bottom:10px; font-size:0.78rem;">
+          <span style="color:#38bdf8; font-weight:700;">ESP32-CAM IP:</span>
+          <input id="espIpInput" type="text" placeholder="e.g. 192.168.1.50" style="flex:1; min-width:130px; background:#0f172a; color:#f8fafc; border:1px solid #334155; border-radius:6px; padding:5px 8px; font-size:0.78rem;" />
+          <button onclick="connectEspDirectIp()" style="background:#0ea5e9; color:#0f172a; border:none; border-radius:6px; padding:5px 10px; font-weight:700; cursor:pointer;">Connect IP</button>
+          <button onclick="useRenderCloudEsp()" style="background:#334155; color:#e2e8f0; border:1px solid #475569; border-radius:6px; padding:5px 10px; font-weight:600; cursor:pointer;">Auto (Render)</button>
+          <span id="espIpStatus" style="width:100%; color:#94a3b8; font-size:0.73rem;">Mode: Render Cloud Relay (auto-detects ESP32-CAM IP once connected)</span>
+        </div>
+
         <div class="camera-frame">
           <video id="laptopVideo" autoplay playsinline muted></video>
           <img id="espFeed" class="esp-stream hidden" alt="ESP32-CAM Live Frame" />
@@ -530,6 +539,10 @@
     let lastSpokenTime = 0;
     let lastApiPushTime = 0;
     let lastPushedCommand = 'EMPTY';
+    let espDirectIp = localStorage.getItem('espDirectIp') || '';
+    let espUseDirectIp = false;
+    let espDirectBusy = false;
+    let espObjectUrl = null;
     let logs = [];
 
     let lastState = { status: 'waiting', item: '', prob: 0, detections: [] };
@@ -881,6 +894,7 @@
       const uploadedImg = document.getElementById('uploadedTestImg');
       const espPlaceholder = document.getElementById('espPlaceholder');
       const autoCanvas = document.getElementById('autoDemoCanvas');
+      const espIpBar = document.getElementById('espIpBar');
 
       btnEsp.classList.remove('active-esp');
       btnLaptop.classList.remove('active-laptop');
@@ -895,6 +909,7 @@
       uploadedImg.classList.add('hidden');
       espPlaceholder.classList.add('hidden');
       autoCanvas.classList.add('hidden');
+      espIpBar.classList.toggle('hidden', mode !== 'esp');
 
       updateModeLabels();
 
@@ -904,7 +919,7 @@
         await startLaptopCamera();
       } else if (mode === 'esp') {
         btnEsp.classList.add('active-esp');
-        if (lastEspTimestamp > 0) {
+        if (lastEspTimestamp > 0 || espUseDirectIp) {
           espImg.classList.remove('hidden');
         } else {
           espPlaceholder.classList.remove('hidden');
@@ -1137,11 +1152,92 @@
       }
     }
 
+    function normalizeEspBaseUrl(raw) {
+      let val = (raw || '').trim().replace(/\/+$/, '');
+      if (!val) return '';
+      val = val.replace(/\/(capture|sort)$/i, '');
+      if (!/^https?:\/\//i.test(val)) {
+        val = `http://${val}`;
+      }
+      return val;
+    }
+
+    async function connectEspDirectIp() {
+      const inputEl = document.getElementById('espIpInput');
+      const statusEl = document.getElementById('espIpStatus');
+      const base = normalizeEspBaseUrl(inputEl.value);
+      if (!base) {
+        statusEl.style.color = '#fbbf24';
+        statusEl.innerText = 'Enter your ESP32-CAM IP address (e.g. 192.168.1.50).';
+        return;
+      }
+      espDirectIp = base;
+      localStorage.setItem('espDirectIp', base);
+      espUseDirectIp = true;
+      statusEl.style.color = '#38bdf8';
+      statusEl.innerText = `Connecting directly to ${base}/capture ...`;
+      await pollEspCam();
+    }
+
+    function useRenderCloudEsp() {
+      espUseDirectIp = false;
+      const statusEl = document.getElementById('espIpStatus');
+      statusEl.style.color = '#94a3b8';
+      statusEl.innerText = 'Mode: Render Cloud Relay (auto-detects ESP32-CAM IP once connected)';
+    }
+
     async function pollEspCam() {
+      const badge = document.getElementById('espConnBadge');
+      const espImg = document.getElementById('espFeed');
+      const espPlaceholder = document.getElementById('espPlaceholder');
+      const statusEl = document.getElementById('espIpStatus');
+      const inputEl = document.getElementById('espIpInput');
+
+      if (currentMode === 'esp' && espUseDirectIp && espDirectIp) {
+        if (espDirectBusy) return;
+        espDirectBusy = true;
+        try {
+          const res = await fetch(`${espDirectIp}/capture?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const blob = await res.blob();
+          if (espObjectUrl) URL.revokeObjectURL(espObjectUrl);
+          espObjectUrl = URL.createObjectURL(blob);
+
+          badge.innerText = 'Direct IP';
+          badge.style.background = '#16a34a';
+          badge.style.color = '#fff';
+          statusEl.style.color = '#34d399';
+          statusEl.innerText = `Direct IP Connected: ${espDirectIp} (2-Way BIO / NONBIO Active)`;
+
+          espPlaceholder.classList.add('hidden');
+          espImg.classList.remove('hidden');
+          espImg.onload = () => detectAndSegregate(espImg, 'ESP32-CAM');
+          espImg.src = espObjectUrl;
+        } catch (err) {
+          badge.innerText = 'IP Error';
+          badge.style.background = '#b91c1c';
+          badge.style.color = '#fff';
+          statusEl.style.color = '#fca5a5';
+          if (window.location.protocol === 'https:' && espDirectIp.startsWith('http://')) {
+            statusEl.innerText = `HTTPS blocks HTTP IP (${espDirectIp}). Use "Auto (Render)" or run start_localhost.bat (http://localhost:3000).`;
+          } else {
+            statusEl.innerText = `Cannot reach ${espDirectIp}/capture — check same Wi-Fi (LearningLinksFoundation) & IP.`;
+          }
+        } finally {
+          espDirectBusy = false;
+        }
+        return;
+      }
+
       try {
         const res = await fetch('/api/frame');
         const data = await res.json();
-        const badge = document.getElementById('espConnBadge');
+
+        if (data.espIp) {
+          if (!inputEl.value) inputEl.value = data.espIp;
+          statusEl.style.color = '#34d399';
+          statusEl.innerText = `Render Cloud Active • Detected ESP32-CAM IP: ${data.espIp}`;
+        }
 
         if (data.timestamp && (Date.now() - data.timestamp) < 6000) {
           badge.innerText = 'Connected';
@@ -1155,12 +1251,10 @@
 
         if (currentMode === 'esp' && data.image && data.timestamp !== lastEspTimestamp) {
           lastEspTimestamp = data.timestamp;
-          const espImg = document.getElementById('espFeed');
-          const espPlaceholder = document.getElementById('espPlaceholder');
           espPlaceholder.classList.add('hidden');
           espImg.classList.remove('hidden');
-          espImg.src = data.image;
           espImg.onload = () => detectAndSegregate(espImg, 'ESP32-CAM');
+          espImg.src = data.image;
         }
       } catch (e) {
         console.error(e);
@@ -1168,6 +1262,9 @@
     }
 
     async function init() {
+      if (espDirectIp) {
+        document.getElementById('espIpInput').value = espDirectIp;
+      }
       try {
         classifier = knnClassifier.create();
         mobileNetModel = await mobilenet.load({ version: 2, alpha: 1.0 });
@@ -1340,6 +1437,9 @@
       if (command !== 'EMPTY' && (now - lastApiPushTime) > 1000) {
         lastApiPushTime = now;
         lastPushedCommand = command;
+        if (isEspTwoWay && espUseDirectIp && espDirectIp) {
+          fetch(`${espDirectIp}/sort?type=${encodeURIComponent(status)}`).catch(() => {});
+        }
         fetch('/api/result', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
