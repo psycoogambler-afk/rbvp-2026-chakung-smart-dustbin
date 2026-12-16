@@ -54,7 +54,6 @@
 // ================================================================
 const char* primarySSID        = "LLF";
 const char* primaryPassword    = "012345678";
-const char* altPrimaryPassword = "PW012345678";
 
 // Fallback access point (if router is not reachable)
 const char* apSSID     = "Chakung-SmartBin-Cam";
@@ -562,7 +561,7 @@ void loop() {
 
   if (millis() - lastWifiCheck > 15000) {
     lastWifiCheck = millis();
-    if (WiFi.status() != WL_CONNECTED) {
+    if (!apActive && WiFi.status() != WL_CONNECTED) {
       Serial.println("[WIFI] Lost connection, retrying...");
       WiFi.disconnect();
       WiFi.begin(primarySSID, activeWifiPassword);
