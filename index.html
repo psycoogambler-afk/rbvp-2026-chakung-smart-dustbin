@@ -543,6 +543,8 @@
     let espUseDirectIp = false;
     let espDirectBusy = false;
     let espObjectUrl = null;
+    let espAutoSwitched = false;
+    let userManuallyChoseMode = false;
     let logs = [];
 
     let lastState = { status: 'waiting', item: '', prob: 0, detections: [] };
@@ -883,7 +885,8 @@
       }
     }
 
-    async function switchMode(mode) {
+    async function switchMode(mode, isAuto = false) {
+      if (!isAuto) userManuallyChoseMode = true;
       currentMode = mode;
       const btnEsp = document.getElementById('btnModeEsp');
       const btnLaptop = document.getElementById('btnModeLaptop');
@@ -1048,7 +1051,7 @@
         badge.innerText = 'No Cam';
         document.getElementById('modelStatus').innerText = I18N[currentLang].camNoDevice;
         // Automatically switch to Auto Jury Demo so the user never sees a broken black screen
-        switchMode('autodemo');
+        switchMode('autodemo', true);
       }
     }
 
@@ -1243,6 +1246,10 @@
           badge.innerText = 'Connected';
           badge.style.background = '#16a34a';
           badge.style.color = '#fff';
+          if (!espAutoSwitched && !userManuallyChoseMode && currentMode !== 'esp') {
+            espAutoSwitched = true;
+            await switchMode('esp', true);
+          }
         } else {
           badge.innerText = data.timestamp ? 'Idle' : 'Standby';
           badge.style.background = 'rgba(0,0,0,0.28)';
@@ -1274,7 +1281,10 @@
         console.warn("Offline AI model fallback:", e);
         document.getElementById('modelStatus').innerText = "Offline Mode Ready — Use Auto Jury Demo or Simulation Buttons!";
       }
-      await startLaptopCamera();
+      await pollEspCam();
+      if (currentMode !== 'esp') {
+        await startLaptopCamera();
+      }
       setInterval(pollEspCam, 1000);
     }
 
