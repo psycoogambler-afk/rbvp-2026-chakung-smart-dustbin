@@ -52,7 +52,7 @@
 // ================================================================
 // 2. CONFIGURATION
 // ================================================================
-const char* primarySSID        = "LLF";
+const char* primarySSID        = "LearningLinksFoundation";
 const char* primaryPassword    = "012345678";
 
 // Fallback access point (if router is not reachable)
