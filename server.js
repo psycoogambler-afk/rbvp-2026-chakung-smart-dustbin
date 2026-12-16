@@ -21,18 +21,21 @@ app.get('/health', (req, res) => {
   });
 });
 
-app.post('/api/classify', express.raw({ type: 'image/jpeg', limit: '2mb' }), (req, res) => {
+function handleClassifyUpload(req, res) {
   if (!req.body || req.body.length === 0) {
     return res.status(400).send("EMPTY");
   }
   latestImageBase64 = `data:image/jpeg;base64,${req.body.toString('base64')}`;
   lastFrameTimestamp = Date.now();
-  const espIpHeader = req.headers['x-esp-ip'];
+  const espIpHeader = req.headers['x-esp-ip'] || req.headers['x-device-ip'];
   if (espIpHeader) {
     latestEspIp = String(espIpHeader).trim();
   }
   res.send(latestResult);
-});
+}
+
+app.post('/api/classify', express.raw({ type: 'image/jpeg', limit: '2mb' }), handleClassifyUpload);
+app.post('/api/esp32/upload', express.raw({ type: 'image/jpeg', limit: '2mb' }), handleClassifyUpload);
 
 app.get('/api/frame', (req, res) => {
   res.json({
